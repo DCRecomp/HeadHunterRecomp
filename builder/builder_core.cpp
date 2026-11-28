@@ -7,6 +7,7 @@
 #include "child_process.h"
 #include "hh_extract/cdi.hpp"
 #include "hh_extract/hash.hpp"
+#include "hh_extract/known_versions.hpp"
 #include "hh_extract/runtime_data.hpp"
 #include "platform/install_config.h"
 #include "project_export.h"
@@ -250,17 +251,18 @@ void syncTree(const fs::path& from, const fs::path& to) {
     }
 }
 
-// SHA-256 de um arquivo inteiro (vazio se nao abre)
-std::string fileSha256(const fs::path& p) {
+// SHA-256 de um arquivo inteiro (vazio se a leitura falhar)
+std::string fileSha256(const fs::path& p, const std::atomic<bool>* cancel = nullptr) {
     std::ifstream in(p, std::ios::binary);
     if (!in) return {};
     hh::Sha256        sha;
     std::vector<char> buf(1 << 20);
     while (in) {
+        if (cancel && cancel->load()) throw Cancelled{};
         in.read(buf.data(), std::streamsize(buf.size()));
         sha.update(reinterpret_cast<const uint8_t*>(buf.data()), size_t(in.gcount()));
     }
-    return sha.hexdigest();
+    return in.eof() && !in.bad() ? sha.hexdigest() : std::string{};
 }
 
 // HH08/HH18: todos os arquivos da arvore junta (disco 1 + disco 2) contra arquivos.manifest
@@ -621,6 +623,19 @@ Result build(const Request& req, const Callbacks& cb) {
         for (const fs::path& d : {req.disc, req.disc2})
             if (!d.empty() && !fs::is_regular_file(d, ec))
                 throw StepError(ErrorKind::DiscNotFound, "imagem nao encontrada: " + path_text(d));
+        if (req.verifyCdi) {
+            if (req.disc.empty()) throw StepError(ErrorKind::MissingInput, "informe os dois CDIs para verificar as imagens");
+            const fs::path discs[] = {req.disc, req.disc2};
+            for (size_t i = 0; i < std::size(discs); ++i) {
+                const auto& known = kKnownVersions[i];  // ordem dos discos no cadastro de versoes
+                const auto  size  = fs::file_size(discs[i], ec);
+                if (ec || size != known.cdi_size || fileSha256(discs[i], cb.cancel) != known.cdi_sha256)
+                    throw StepError(ErrorKind::InvalidDisc, "Disc " + std::to_string(i + 1) +
+                                    ": the file does not match the known good Head Hunter CDI (MK-5104150 V1.006). "
+                                    "Select a verified copy of this disc and try again.");
+                progress(double(i + 1) / std::size(discs), "CDI verificado");
+            }
+        }
         // nenhum projeto (o exportado nem o de origem) pode cair dentro do que o Builder troca ou apaga: a
         // instalacao (install_swap) e o trabalho (.hh-build: os dados preparados sao apagados e refeitos). fs::relative
         // passa por weakly_canonical (resolve juncoes e links da parte que existe); igual a pasta da "."

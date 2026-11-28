@@ -8,27 +8,60 @@
       "id": "disc1",
       "label": "Your Head Hunter Disc 1 (.cdi), MK-5104150 V1.006",
       "role": "disc",
-      "formats": [{ "type": "file", "extensions": ["cdi"] }]
+      "formats": [{ "type": "file", "extensions": ["cdi"] }],
+      "dumps": [{ "name": "MK-5104150 V1.006 Disc 1 (CDI)", "size": 813814190, "crc32": "5b554515" }]
     },
     {
       "id": "disc2",
       "label": "Your Head Hunter Disc 2 (.cdi), MK-5104150 V1.006",
       "role": "disc",
-      "formats": [{ "type": "file", "extensions": ["cdi"] }]
+      "formats": [{ "type": "file", "extensions": ["cdi"] }],
+      "dumps": [{ "name": "MK-5104150 V1.006 Disc 2 (CDI)", "size": 814010399, "crc32": "4a166ce1" }]
     }
   ],
   "prepare": {
     "program": ["hh-builder.exe"],
     "args": ["--disc", "{input:disc1}", "--disc2", "{input:disc2}", "--out", "{install}", "--name", "HeadHunter",
-             "--documentos", "--progresso-launcher"],
+             "--documentos", "--progresso-launcher", "--verificar-cdis"],
     "label": "Recompiling Head Hunter from your discs (needs Visual Studio Build Tools with C++)",
-    "timeout": 7200,
-    "done": ["{install}/HeadHunter/HeadHunter.exe", "{install}/HeadHunter/data/arquivos.manifest"],
-    "version": "@VERSAO@"
+    "done": ["{install}/HeadHunter/HeadHunter.exe", "{install}/HeadHunter/data/arquivos.manifest"]
   },
   "start": {
     "program": ["HeadHunter/HeadHunter.exe"]
   },
+  "settings": [
+    {
+      "id": "window-mode",
+      "label": "Window mode",
+      "group": "Graphics",
+      "in": "args",
+      "choices": [
+        { "label": "Windowed", "args": [] },
+        { "label": "Fullscreen", "args": ["--tela-cheia"] }
+      ]
+    },
+    {
+      "id": "renderer",
+      "label": "Renderer",
+      "help": "Use software rendering if Vulkan causes problems on this PC.",
+      "group": "Graphics",
+      "in": "args",
+      "choices": [
+        { "label": "Automatic (Vulkan preferred)", "args": [] },
+        { "label": "Software", "args": ["--render", "software"] }
+      ]
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "group": "Graphics",
+      "in": "args",
+      "choices": [
+        { "label": "On", "args": [] },
+        { "label": "Off", "args": ["--sem-vsync"] }
+      ]
+    }
+  ],
   "saves": ["{documents}/DC-Recomp/Head Hunter/saves"],
   "exit_codes": {
     "0": "ok",

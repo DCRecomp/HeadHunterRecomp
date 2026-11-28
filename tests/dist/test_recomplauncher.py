@@ -8,10 +8,10 @@ Confere o perfil contra os contratos do proprio projeto, sem dados do jogo:
   imprime o progresso no formato do launcher ("progress <0..1> <passo>") com --progresso-launcher;
 - start.program e o executavel que o prepare instala (o primeiro arquivo de prepare.done);
 - saves = a pasta padrao do jogo (app/hh_window.cpp), exit_codes so com codigos que o jogo devolve;
-- prepare.version e o marcador que o make_builder.ps1 troca pela versao do produto.
+- o make_builder.ps1 poe o perfil na raiz do pacote.
 Com HH_RECOMPLAUNCHER_SCHEMA (o esquema baixado de recomplauncher.com) e o jsonschema disponivel, valida tambem por ele.
 
-uso: test_recomplauncher.py <raiz do projeto> [<hh-builder.exe>]
+uso: test_recomplauncher.py <raiz do projeto> [<hh-builder.exe> [<HeadHunter.exe>]]
 """
 import json
 import os
@@ -20,10 +20,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 BUILDER = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else ''
+GAME = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else ''
 PERFIL = os.path.join(ROOT, 'tools', 'dist', 'recomplauncher.json')
 CAMPOS = {'$schema', 'format', 'name', 'repo', 'inputs', 'game', 'start', 'prepare', 'config', 'folders', 'exit_codes',
           'settings', 'groups', 'saves', 'games', 'looks', 'mods', 'actions', 'requires', 'min'}
@@ -55,6 +57,16 @@ class Perfil(unittest.TestCase):
     def test_um_input_por_disco_cdi(self):
         ins = self.p['inputs']
         self.assertEqual([i['id'] for i in ins], ['disc1', 'disc2'])
+        for i, entry in enumerate(ins, 1):
+            disco = 'a' if i == 1 else 'b'
+            cfg = Path(ROOT, 'config', 'discs', f'hedhunter_v1006_{disco}.toml').read_text(encoding='utf-8')
+            size = int(re.search(r'^image_size = (\d+)$', cfg, re.MULTILINE)[1])
+            self.assertEqual(len(entry['dumps']), 1)
+            dump = entry['dumps'][0]
+            self.assertEqual(dump['size'], size)
+            self.assertIn(f'Disc {i}', dump['name'])
+            self.assertRegex(dump['crc32'], r'^[0-9a-f]{8}$')
+        self.assertNotEqual(ins[0]['dumps'][0]['crc32'], ins[1]['dumps'][0]['crc32'])
         for i in ins:
             self.assertRegex(i['id'], r'^[A-Za-z0-9_-]{1,64}$')
             self.assertEqual(i['role'], 'disc')
@@ -87,8 +99,9 @@ class Perfil(unittest.TestCase):
         self.assertEqual(self.p['prepare']['done'][0], '{install}/' + exe)
         self.assertIn('--documentos', a)  # os saves ficam onde "saves" diz (instalacao.toml)
         self.assertIn('--progresso-launcher', a)
-        self.assertGreaterEqual(self.p['prepare']['timeout'], 3600)  # a compilacao do jogo leva minutos
-        self.assertEqual(self.p['prepare']['version'], '@VERSAO@')
+        self.assertIn('--verificar-cdis', a)
+        self.assertNotIn('timeout', self.p['prepare'])
+        self.assertNotIn('version', self.p['prepare'])
 
     def test_saves_e_codigos_de_saida_do_jogo(self):
         with open(os.path.join(ROOT, 'app', 'hh_window.cpp'), encoding='utf-8') as f:
@@ -101,10 +114,10 @@ class Perfil(unittest.TestCase):
         self.assertEqual(self.p['exit_codes']['3'], 'ok')  # o jogo pediu para sair
         self.assertIn('case hh::HostEnd::GameExit: std::printf("o jogo pediu para sair (codigo %08X)\\n", result.exitCode); return 3;', src)
 
-    def test_make_builder_troca_a_versao_e_poe_no_topo(self):
+    def test_make_builder_poe_o_perfil_no_topo(self):
         with open(os.path.join(ROOT, 'tools', 'dist', 'make_builder.ps1'), encoding='utf-8') as f:
             src = f.read()
-        self.assertIn('.Replace("@VERSAO@", $product)', src)
+        self.assertIn('Join-Path $PSScriptRoot "recomplauncher.json"', src)
         self.assertIn('"$stage\\recomplauncher.json"', src)
         self.assertIn('HeadHunter-Builder-v$product-Windows-x64.zip', src)
 
@@ -118,27 +131,60 @@ class Perfil(unittest.TestCase):
             self.skipTest('jsonschema indisponivel (python -I ignora PYTHONPATH)')
         with open(esquema, encoding='utf-8') as f:
             s = json.load(f)
-        erros = [list(e.path) for e in jsonschema.Draft7Validator(s).iter_errors(self.p)]
+        erros = [(list(e.path), e.message) for e in jsonschema.Draft7Validator(s).iter_errors(self.p)]
         self.assertEqual(erros, [])
+
+    def run_prepare(self, d):
+        mapa = {'{input:disc1}': os.path.join(d, 'nao existe 1.cdi'), '{input:disc2}': os.path.join(d, 'nao existe 2.cdi'),
+                '{install}': os.path.join(d, 'instalacao')}
+        args = [mapa.get(a, a) for a in self.p['prepare']['args']]
+        return subprocess.run([BUILDER] + args, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                              timeout=600, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
 
     def test_prepare_no_hh_builder(self):
         if not BUILDER:
             self.skipTest('sem o hh-builder.exe')
-        d = tempfile.mkdtemp(prefix='hh_launcher_')
-        mapa = {'{input:disc1}': os.path.join(d, 'nao existe 1.cdi'), '{input:disc2}': os.path.join(d, 'nao existe 2.cdi'),
-                '{install}': os.path.join(d, 'instalacao')}
-        args = [mapa.get(a, a) for a in self.p['prepare']['args']]
-        r = subprocess.run([BUILDER] + args, capture_output=True, text=True, encoding='utf-8', errors='replace',
-                           timeout=600, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        work = Path(ROOT, 'tmp')
+        work.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='hh_launcher_', dir=work) as d:
+            r = self.run_prepare(d)
+            self.assertFalse(os.path.exists(os.path.join(d, 'instalacao')))
         saida = r.stdout + r.stderr
         self.assertEqual(r.returncode, 1, saida)  # argumentos aceitos (2 = uso); a falha e dos discos inexistentes
+        self.assertIn('imagem nao encontrada', saida)
         linhas = [l for l in r.stdout.splitlines() if l.startswith('progress ')]
         self.assertTrue(linhas, saida)
         for l in linhas:
             self.assertRegex(l, r'^progress (0|1)\.\d\d \S')
             self.assertLessEqual(float(l.split()[1]), 1.0)
         self.assertNotIn('[progresso]', r.stdout)
-        self.assertFalse(os.path.exists(os.path.join(d, 'instalacao', 'HeadHunter', 'HeadHunter.exe')))
+
+    def test_prepare_recusa_cdi_invalido_antes_de_criar_instalacao(self):
+        if not BUILDER:
+            self.skipTest('sem o hh-builder.exe')
+        work = Path(ROOT, 'tmp')
+        work.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='hh_launcher_', dir=work) as d:
+            for n in (1, 2):
+                Path(d, f'nao existe {n}.cdi').write_bytes(b'not a CDI')
+            r = self.run_prepare(d)
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            self.assertIn('Disc 1: the file does not match', r.stdout)
+            self.assertFalse(Path(d, 'instalacao').exists())
+
+    def test_opcoes_da_interface_sao_aceitas_pelo_jogo(self):
+        if not GAME:
+            self.skipTest('sem o HeadHunter.exe')
+        missing = Path(ROOT, 'tmp', 'recomplauncher-sem-dados', 'data')
+        self.assertFalse(missing.exists())
+        for setting in self.p['settings']:
+            self.assertEqual(setting['in'], 'args')
+            self.assertEqual(setting['choices'][0]['args'], [])
+            for choice in setting['choices']:
+                with self.subTest(setting=setting['id'], choice=choice['label']):
+                    r = subprocess.run([GAME, '--data', str(missing), *choice['args']], capture_output=True,
+                                       timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                    self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
 
 if __name__ == '__main__':

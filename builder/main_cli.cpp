@@ -9,6 +9,7 @@
 //              [--portatil | --documentos]  local dos saves gravado em instalacao.toml
 //              [--progresso-launcher]  progresso como "progress <0..1> <passo>" (etapa prepare do RecompLauncher,
 //                                       tools/dist/recomplauncher.json), no lugar de "[progresso] N% <passo>"
+//              [--verificar-cdis]  exige que os CDIs correspondam aos hashes das imagens inteiras
 //   hh-builder --de-projeto <pasta> --out <pasta> [--disc <cdi> --disc2 <cdi>]   compila um projeto editado
 //   hh-builder --disc <cdi> --disc2 <cdi> --out <recursos> --projeto <pasta> --somente-exportar
 //              so exporta (sem compilador, compilacao nem instalacao); [--tipo Release|Debug] no build
@@ -96,6 +97,7 @@ int main() {
         else if (a == L"--portatil") req.portableSaves = true;
         else if (a == L"--documentos") req.portableSaves = false;
         else if (a == L"--progresso-launcher") launcherProgress = true;
+        else if (a == L"--verificar-cdis") req.verifyCdi = true;
         else if (a == L"--out" && more) req.outDir = args[++i];
         else if (a == L"--kit" && more) req.kitDir = args[++i];
         else if (a == L"--sdl3" && more) req.sdl3Dir = args[++i];
@@ -119,6 +121,7 @@ int main() {
                          "                [--ffmpeg <ffmpeg.exe>]  decodificador dos filmes 4X (padrao: ffmpeg no PATH)\n"
                          "                [--projeto <pasta>]      exporta o projeto C++ editavel\n"
                          "                [--progresso-launcher]   progresso como \"progress <0..1> <passo>\" (RecompLauncher)\n"
+                         "                [--verificar-cdis]      confere o SHA-256 de cada CDI inteiro\n"
                          "                [--portatil | --documentos]  local dos saves (instalacao.toml)\n"
                          "  hh-builder --de-projeto <pasta> --out <pasta> [--disc <cdi> --disc2 <cdi>]   compila o projeto (mods)\n"
                          "                [--verify-vblanks N] [--tipo Release|Debug]\n"

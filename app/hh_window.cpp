@@ -244,6 +244,7 @@ int main(int argc, char** argv) {
     std::string     logPath;
     uint64_t        hashEvery = 0;
     bool            headless  = false;
+    bool            fullscreen = false, vsync = true;
     bool            savesPortable = false, renderSet = false;
     bool            timeSet = false;
     fs::path        vmsExport, vmsImport;
@@ -265,6 +266,8 @@ int main(int argc, char** argv) {
         else if (a == "--log" && i + 1 < argc) logPath = argv[++i];
         else if (a == "--hash-every" && i + 1 < argc) hashEvery = std::strtoull(argv[++i], nullptr, 10);
         else if (a == "--headless") headless = true;
+        else if (a == "--tela-cheia") fullscreen = true;
+        else if (a == "--sem-vsync") vsync = false;
         else if (a == "--arquivos" && i + 1 < argc &&
                  (std::string(argv[i + 1]) == "legado" || std::string(argv[i + 1]) == "nativo"))
             opt.files = std::string(argv[++i]) == "nativo" ? hh::FileProvider::Native : hh::FileProvider::Legacy;
@@ -306,7 +309,8 @@ int main(int argc, char** argv) {
                                  "[--log <arquivo> --hash-every K] [--headless] [--arquivos legado|nativo] "
                                  "[--tempo legado|nativo|experimental] [--controles legado|nativo] [--saves legado|nativo] "
                                  "[--saves-pasta <pasta> | --saves-portatil] [--video legado|nativo] [--audio legado|nativo] [--render software|nativo] "
-                                 "[--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
+                                 "[--tela-cheia] [--sem-vsync] [--mods <pasta>] "
+                                 "[--gravar <arquivo> | --reproduzir <arquivo>] "
                                  "[--estado <arquivo> [--estado-cada K]]\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-exportar <pasta>\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-importar <arquivo.vms> "
@@ -573,13 +577,15 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
             return 1;
         }
-        SDL_Window*   win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, SDL_WINDOW_RESIZABLE);
+        SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE;
+        if (fullscreen) windowFlags |= SDL_WINDOW_FULLSCREEN;
+        SDL_Window*   win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, windowFlags);
         SDL_Renderer* ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
         if (!ren || !SDL_SetRenderLogicalPresentation(ren, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
             std::fprintf(stderr, "janela: %s\n", SDL_GetError());
             return 1;
         }
-        SDL_SetRenderVSync(ren, 1);  // sem vsync o quadro ainda aparece; nao e erro
+        SDL_SetRenderVSync(ren, vsync ? 1 : 0);  // sem vsync o quadro ainda aparece; nao e erro
 
         std::atomic<bool> finished{false};
         std::thread       game([&] {
@@ -591,6 +597,7 @@ int main(int argc, char** argv) {
         uint32_t     tw = 0, th = 0;
         uint64_t     shown   = 0;
         bool         running = true;
+        bool         redraw  = true;
         while (running) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
@@ -604,6 +611,8 @@ int main(int argc, char** argv) {
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
                     if (input) input->release_keyboard();
                     else if (keys) keys->releaseAll();
+                } else if (e.type == SDL_EVENT_WINDOW_EXPOSED || e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+                    redraw = true;
                 } else if (input) {
                     gamepadEvent(*input, e);
                 }
@@ -620,12 +629,18 @@ int main(int argc, char** argv) {
                     if (!tex || !SDL_UpdateTexture(tex, nullptr, shared.argb.data(), int(shared.w * 4)))
                         presentError = std::string("textura do quadro: ") + SDL_GetError();
                     shown = shared.seq;
+                    redraw = true;
                 }
             }
-            SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-            if (!SDL_RenderClear(ren) || (tex && !SDL_RenderTexture(ren, tex, nullptr, nullptr)) ||
-                !SDL_RenderPresent(ren))
-                presentError = std::string("apresentacao: ") + SDL_GetError();
+            if (vsync || redraw) {
+                SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+                if (!SDL_RenderClear(ren) || (tex && !SDL_RenderTexture(ren, tex, nullptr, nullptr)) ||
+                    !SDL_RenderPresent(ren))
+                    presentError = std::string("apresentacao: ") + SDL_GetError();
+                redraw = false;
+            } else {
+                SDL_Delay(1);
+            }
             if (!presentError.empty() || finished.load()) running = false;
         }
         stop = true;  // o jogo para no proximo VBlank ou ponto de poll (hh_host)
