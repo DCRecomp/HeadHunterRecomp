@@ -23,7 +23,22 @@ uint16_t rd16(std::span<const uint8_t> d, size_t off) {
 // T = (w*w - 1)/3 texels nos niveis menores (o 1x1 fica em +6); VQ (indices): 1 + ((w/2)^2 - 1)/3
 uint32_t mip_offset16(uint32_t w) { return w < 2 ? 6 : 6 + 2 * ((w * w - 1) / 3); }
 uint32_t mip_offset_vq(uint32_t w) { return w < 2 ? 0 : 1 + ((w / 2) * (w / 2) - 1) / 3; }
+// O texel (x, y) de uma imagem de 16 bits lida por `at(x, y)`: no YUV422 a cor depende do par horizontal
+template <class At>
+uint32_t texel_argb(const At& at, uint32_t x, uint32_t y, Texel16 f) {
+    if (f != Texel16::Yuv422) return texel16_to_argb(at(x, y), f);
+    return yuv_to_argb(at(x, y) >> 8, at(x & ~1u, y) & 0xFF, at(x | 1u, y) & 0xFF);
+}
 } // namespace
+
+// R = Y + 11/8 (V-128), G = Y - 11/32 (U-128) - 11/16 (V-128), B = Y + 55/32 (U-128): as mesmas contas inteiras do
+// rasterizador de referencia (pvr_yuv_to_argb)
+uint32_t yuv_to_argb(uint32_t y, uint32_t u, uint32_t v) {
+    const int  yi = int(y), ui = int(u) - 128, vi = int(v) - 128;
+    const auto clamp = [](int c) { return uint32_t(c < 0 ? 0 : c > 255 ? 255 : c); };
+    return 0xFF000000u | (clamp(yi + (11 * vi) / 8) << 16) | (clamp(yi - (11 * ui) / 32 - (11 * vi) / 16) << 8) |
+           clamp(yi + (55 * ui) / 32);
+}
 
 uint32_t texel16_to_argb(uint16_t t, Texel16 f) {
     uint32_t a, r, g, b;
@@ -55,11 +70,12 @@ uint32_t twiddle_index(uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
 bool convert16(std::span<const uint16_t> src, uint32_t w, uint32_t h, Texel16 f, bool twiddled, std::vector<uint32_t>& out) {
     // o PVR so tem texturas de 8 a 1024 por lado, potencias de 2 (twiddled exige isso)
     if (!dims_ok(w, h) || (twiddled && (!pow2(w) || !pow2(h)))) return false;
-    if (src.size() < size_t(w) * h) return false;
+    if (src.size() < size_t(w) * h || (f == Texel16::Yuv422 && (w & 1))) return false;
+    const auto at = [&](uint32_t x, uint32_t y) { return src[twiddled ? twiddle_index(x, y, w, h) : size_t(y) * w + x]; };
     out.resize(size_t(w) * h);
     for (uint32_t y = 0; y < h; ++y)
         for (uint32_t x = 0; x < w; ++x)
-            out[size_t(y) * w + x] = texel16_to_argb(src[twiddled ? twiddle_index(x, y, w, h) : size_t(y) * w + x], f);
+            out[size_t(y) * w + x] = texel_argb(at, x, y, f);
     return true;
 }
 
@@ -72,8 +88,10 @@ bool convert16_mips(std::span<const uint8_t> data, uint32_t w, Texel16 f, std::v
         const uint32_t base = mip_offset16(s);
         l.size = s;
         l.argb.resize(size_t(s) * s);
+        const Texel16 lf = s == 1 && f == Texel16::Yuv422 ? Texel16::Rgb565 : f;  // o 1x1 nao tem par: o PVR o guarda em 565
+        const auto    at = [&](uint32_t x, uint32_t y) { return rd16(data, base + 2ull * twiddle_index(x, y, s, s)); };
         for (uint32_t y = 0; y < s; ++y)
-            for (uint32_t x = 0; x < s; ++x) l.argb[size_t(y) * s + x] = texel16_to_argb(rd16(data, base + 2ull * twiddle_index(x, y, s, s)), f);
+            for (uint32_t x = 0; x < s; ++x) l.argb[size_t(y) * s + x] = texel_argb(at, x, y, lf);
         out.push_back(std::move(l));
     }
     return true;
@@ -97,8 +115,9 @@ bool convert_vq(std::span<const uint8_t> data, uint32_t w, uint32_t h, Texel16 f
         for (uint32_t x = 0; x < w; ++x) {
             const uint32_t code = data[idxBase + twiddle_index(x / 2, y / 2, w / 2, h / 2)];
             if (code >= entries) return false;  // indice fora de um codebook pequeno: arquivo invalido
-            const uint32_t sub = ((x & 1) << 1) | (y & 1);
-            out[size_t(y) * w + x] = texel16_to_argb(rd16(data, size_t(code) * 8 + sub * 2), f);
+            // o par do YUV422 fica na mesma linha do bloco, com o mesmo codigo
+            const auto at = [&](uint32_t px, uint32_t py) { return rd16(data, size_t(code) * 8 + (((px & 1) << 1) | (py & 1)) * 2); };
+            out[size_t(y) * w + x] = texel_argb(at, x, y, f);
         }
     return true;
 }

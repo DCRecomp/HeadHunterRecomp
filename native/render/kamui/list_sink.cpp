@@ -158,7 +158,7 @@ private:
                 g_.face = fcolor(&p.w[4]);
             }
         }  // col == 3 (intensidade 2): mantem a cor de face anterior
-        if ((obj & 8) && !texture_supported(g_.tcw)) g_.supported = false;  // mipmap, VQ, YUV twiddled ou bump
+        if ((obj & 8) && !texture_supported(g_.tcw)) g_.supported = false;  // bump ou modo sem conversao
     }
 
     Color intensity(const Color& face, float i) const { return {face.a, q8(face.r * i), q8(face.g * i), q8(face.b * i)}; }
@@ -414,10 +414,9 @@ bool texture_supported(uint32_t tcw) {
     const uint32_t fmt    = (tcw >> 27) & 7;
     const bool     mipmap = tcw >> 31, vq = (tcw >> 30) & 1;
     const bool     linear = fmt <= 4 && ((tcw >> 26) & 1);
-    if (vq) return fmt <= 2 && !linear;                    // VQ: 16 bits, twiddled
-    if (mipmap) return (fmt <= 2 && !linear) || fmt == 6;  // nivel maior; paleta 4 bpp com mipmap ainda nao
-    if (fmt == 3) return linear;                           // YUV422 linear (conversor YUV); twiddled ainda nao
-    return fmt <= 2 || fmt == 5 || fmt == 6;
+    if (vq) return fmt <= 3 && !linear;                    // VQ: 16 bits (YUV422 tambem), twiddled
+    if (mipmap) return (fmt <= 3 && !linear) || fmt == 6;  // nivel maior; paleta 4 bpp com mipmap ainda nao
+    return fmt <= 3 || fmt == 5 || fmt == 6;
 }
 
 } // namespace hh::native::render::kamui

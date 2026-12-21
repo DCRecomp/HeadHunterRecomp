@@ -181,7 +181,7 @@ private:
             if (seen.insert(kind).second)
                 std::fprintf(stderr, "[render] textura nao suportada (omitida): TCW %08X (mipmap %u, VQ %u, formato %u, linear %u)\n",
                              g_.tcw, g_.tcw >> 31, (g_.tcw >> 30) & 1, (g_.tcw >> 27) & 7, (g_.tcw >> 26) & 1);
-            note("formato/modo de textura (mipmap, VQ, YUV twiddled ou bump)");
+            note("formato/modo de textura (bump, VQ linear ou paleta 4 bpp com mipmap)");
             g_.supported = false;
         }
     }

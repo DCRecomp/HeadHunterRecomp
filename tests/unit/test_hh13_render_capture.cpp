@@ -837,13 +837,83 @@ HH_TEST(list_sink_matches_the_capture_and_the_comparator_sees_a_change) {
     HH_CHECK(rc::stats().list_mismatch == before.list_mismatch + 1);
 }
 
-// HH15.7b (revisao Codex): um poligono de estado que a IR nao representa (textura VQ YUV, que o decodificador nao le)
+// YUV422 em todas as disposicoes que o jogo pode pedir: linear (com e sem stride), twiddled, VQ e as duas com mipmap. O
+// jogo desenha a area depois do primeiro tunel com YUV422 em VQ 512x512 (TCW 580DECC4) e o produto parava ali com "render
+// com vertices de estados que a IR nao representa". O par horizontal divide U (texel par) e V (texel impar), cada um no
+// byte baixo do texel de 16 bits; o Y de cada texel fica no byte alto.
+HH_TEST(yuv422_layouts_are_drawn_and_converted) {
+    namespace km = hh::native::render::kamui;
+    constexpr uint32_t kYuv = 3u << 27, kVq = 1u << 30, kMip = 1u << 31, kLinear = 1u << 26, kStride = 1u << 25;
+    // imagem de referencia 8x8: U, V por par e Y por texel; os tres primeiros pares tem o resultado calculado a mao
+    auto U = [](uint32_t px, uint32_t y) { return !y && px < 3 ? (px == 1 ? 160u : 128u) : (px * 61 + y * 29 + 7) & 0xFF; };
+    auto V = [](uint32_t px, uint32_t y) { return !y && px < 3 ? (px == 2 ? 160u : 128u) : (px * 37 + y * 83 + 90) & 0xFF; };
+    auto Y = [](uint32_t x, uint32_t y) { return !y && x < 6 ? (x & 1 ? 128u : 100u) : (x * 23 + y * 41 + 13) & 0xFF; };
+    auto raw = [&](uint32_t x, uint32_t y) { return uint16_t((Y(x, y) << 8) | ((x & 1) ? V(x / 2, y) : U(x / 2, y))); };
+    auto put = [](uint32_t off, const void* v, size_t n) {
+        for (size_t i = 0; i < n; ++i) vram_data()[vram_offset64(uint32_t(kTexA + off + i))] = static_cast<const uint8_t*>(v)[i];
+    };
+    for (const uint32_t mode : {kLinear, kLinear | kStride, 0u, kVq, kMip, kVq | kMip}) {
+        CaptureScene s;
+        s.reg(0x0E4, 1);  // TEXT_CONTROL: stride de 32 texels (so vale com stride select)
+        for (uint32_t y = 0; y < 8; ++y)
+            for (uint32_t x = 0; x < 8; ++x) {
+                const uint16_t v = raw(x, y);
+                if (mode & kVq) {  // bloco 2x2 = 1 vetor de 4 texels na ordem (0,0), (0,1), (1,0), (1,1); 16 blocos distintos
+                    const uint8_t code = uint8_t((y / 2) * 4 + x / 2);
+                    put(code * 8 + (((x & 1) << 1) | (y & 1)) * 2, &v, 2);
+                    put(2048 + ((mode & kMip) ? 6 : 0) + pvr_twiddle(x / 2, y / 2, 4, 4), &code, 1);
+                } else if (mode & kLinear) {
+                    put(2 * (y * ((mode & kStride) ? 32 : 8) + x), &v, 2);
+                } else {
+                    put(((mode & kMip) ? 48 : 0) + 2 * pvr_twiddle(x, y, 8, 8), &v, 2);
+                }
+            }
+        const uint32_t tcw = kYuv | mode | (kTexA >> 3);
+        s.ta({0x80000008u, kIspAlways, kTspOpaque, tcw});
+        s.vtx(1, 1, 1, fb(0), fb(0), 0xFFFFFFFF);
+        s.vtx(31, 1, 1, fb(1), fb(0), 0xFFFFFFFF);
+        s.vtx(1, 31, 1, fb(0), fb(1), 0xFFFFFFFF, true);
+        s.endList();
+        s.render();
+        s.expectClean();
+        km::ListFrame lf;
+        s.list.build(rc::last_frame().cl.frame, rc::last_frame().texture_stride, lf);
+        HH_CHECK(lf.unsupported == 0 && lf.cl.draws.size() == 1 && rc::last_frame().skipped_params == 0);
+
+        km::FrameState        fs;
+        std::vector<uint32_t> bank(km::FrameState::kSize / 4);
+        for (uint32_t i = 0; i < bank.size(); ++i) bank[i] = pvr_reg(0xA05F8000 + 4 * i);
+        fs.load(bank.data());
+        km::TextureHeap heap;
+        std::memcpy(heap.data(), vram_data(), km::TextureHeap::kSize);
+        const rc::TextureKey  k{tcw, 8, 8, (mode & kStride) ? 32u : 0u};
+        std::vector<uint32_t> nativa, captura;
+        HH_CHECK(km::convert_texture(fs, heap, k, nativa) && nativa.size() == 64);
+        HH_CHECK(rc::convert_texture(k, captura) && captura == nativa);
+        const TexInfo t{k.tcw, k.width, k.height, k.stride};
+        size_t        bad = 0;
+        for (uint32_t y = 0; y < 8; ++y)
+            for (uint32_t x = 0; x < 8; ++x) {
+                const uint32_t want = pvr_yuv_to_argb(Y(x, y), U(x / 2, y), V(x / 2, y));
+                bad += nativa.size() != 64 || nativa[y * 8 + x] != want || pvr_texel(t, x, y) != want;
+            }
+        HH_CHECK(bad == 0);
+        const uint32_t mao[6] = {0xFF646464, 0xFF808080, 0xFF64599B, 0xFF8075B7, 0xFF904E64, 0xFFAC6A80};
+        HH_CHECK(nativa.size() == 64 && std::equal(mao, mao + 6, nativa.begin()));
+        std::vector<uint8_t> bytes, nbytes;  // a chave do cache cobre os mesmos bytes nos dois lados
+        rc::texture_source(k, bytes);
+        km::texture_bytes(fs, heap, k, nbytes);
+        HH_CHECK(!bytes.empty() && bytes == nbytes);
+    }
+}
+
+// HH15.7b (revisao Codex): um poligono de estado que a IR nao representa (textura bump, que o decodificador nao le)
 // e omitido nos dois decodificadores com a mesma contagem; o ListSink o conta em `unsupported` (o produto para com erro
 // explicito por ele) e o comparador confere essa contagem com os omitidos da captura
 HH_TEST(list_sink_counts_unsupported_like_the_capture) {
     namespace km = hh::native::render::kamui;
     CaptureScene s;
-    s.ta({0x80000008u, kIspAlways, kTspOpaque, (1u << 30) | (3u << 27) | (kTexA >> 3)});  // VQ, YUV422: sem suporte
+    s.ta({0x80000008u, kIspAlways, kTspOpaque, (4u << 27) | (kTexA >> 3)});  // bump: sem suporte
     s.vtx(2, 2, 1, fb(0), fb(0), 0xFFFFFFFF);
     s.vtx(30, 2, 1, fb(1), fb(0), 0xFFFFFFFF);
     s.vtx(2, 30, 1, fb(0), fb(1), 0xFFFFFFFF, true);

@@ -10,7 +10,7 @@
 // Paleta: 1024 entradas em 0x005F9000; formato por PAL_RAM_CTRL (0 1555, 1 565,
 // 2 4444, 3 8888). 4 bpp usa o bloco (seletor & 0x3F) * 16; 8 bpp, (seletor >> 4) * 256.
 // Suportados: 16 bits e paletas (twiddled/linear), VQ 16 bits, mipmap (so o maior nivel),
-// YUV422 linear. Faltam: YUV422 twiddled, bump e paleta 4 bpp com mipmap (registrados e
+// YUV422 (linear, twiddled e VQ). Faltam: bump e paleta 4 bpp com mipmap (registrados e
 // omitidos pelo rasterizador).
 #include "pvr/pvr_texture.h"
 
@@ -80,10 +80,9 @@ bool pvr_texture_supported(const TexInfo& t) {
     const uint32_t fmt    = (t.tcw >> 27) & 7;
     const bool     mipmap = t.tcw >> 31, vq = (t.tcw >> 30) & 1;
     const bool     linear = fmt <= 4 && ((t.tcw >> 26) & 1);
-    if (vq) return fmt <= 2 && !linear;                  // VQ: 16 bits, twiddled
-    if (mipmap) return (fmt <= 2 && !linear) || fmt == 6;  // nivel maior; paleta 4 bpp com mipmap ainda nao
-    if (fmt == 3) return linear;                         // YUV422 linear (conversor YUV); twiddled ainda nao
-    return fmt <= 2 || fmt == 5 || fmt == 6;
+    if (vq) return fmt <= 3 && !linear;                  // VQ: 16 bits (YUV422 tambem), twiddled
+    if (mipmap) return (fmt <= 3 && !linear) || fmt == 6;  // nivel maior; paleta 4 bpp com mipmap ainda nao
+    return fmt <= 3 || fmt == 5 || fmt == 6;
 }
 
 // YUV422: cada palavra de 32 bits guarda 2 pixels (U, Y0, V, Y1). Conversao do PowerVR2
@@ -114,6 +113,14 @@ void pvr_texture_read(uint32_t off, uint8_t* out, uint32_t n) {
     for (uint32_t i = 0; i < n; ++i) out[i] = vram8_64(off + i);
 }
 
+namespace {
+// YUV422 fora do modo linear: os mesmos texels de 16 bits; o par horizontal (x par, x+1) tem U no byte baixo do par e V
+// no do impar, e cada um o seu Y no byte alto
+uint32_t yuv_pair_to_argb(uint16_t even, uint16_t odd, bool second) {
+    return pvr_yuv_to_argb((second ? odd : even) >> 8, even & 0xFF, odd & 0xFF);
+}
+} // namespace
+
 uint32_t pvr_texel(const TexInfo& t, uint32_t x, uint32_t y) {
     const uint32_t fmt    = (t.tcw >> 27) & 7;
     const bool     mipmap = t.tcw >> 31, vq = (t.tcw >> 30) & 1;
@@ -124,6 +131,10 @@ uint32_t pvr_texel(const TexInfo& t, uint32_t x, uint32_t y) {
         const uint32_t idxBase = base + 2048 + (mipmap ? pvr_mip_offset(fmt, true, t.width) : 0);
         const uint32_t code    = vram8_64(idxBase + pvr_twiddle(x / 2, y / 2, t.width / 2, t.height / 2));
         const uint32_t sub     = ((x & 1) << 1) | (y & 1);
+        if (fmt == 3) {  // o par fica na mesma linha do bloco 2x2: subindices (y & 1) e 2 + (y & 1)
+            const uint32_t even = base + code * 8 + (y & 1) * 2;
+            return yuv_pair_to_argb(vram16_64(even), vram16_64(even + 4), x & 1);
+        }
         return pvr_texel16_to_argb(vram16_64(base + code * 8 + sub * 2), fmt);
     }
     if (fmt == 5 || fmt == 6) {  // paleta: sempre twiddled
@@ -134,6 +145,11 @@ uint32_t pvr_texel(const TexInfo& t, uint32_t x, uint32_t y) {
             return pvr_pal_entry(sel * 16 + ((i & 1) ? (b >> 4) : (b & 0xF)));
         }
         return pvr_pal_entry((sel >> 4) * 256 + vram8_64(base + (mipmap ? pvr_mip_offset(6, false, t.width) : 0) + i));
+    }
+    if (fmt == 3 && (mipmap || !((t.tcw >> 26) & 1))) {  // YUV422 twiddled (com mipmap: o maior nivel)
+        const uint32_t from = base + (mipmap ? pvr_mip_offset(fmt, false, t.width) : 0);
+        return yuv_pair_to_argb(vram16_64(from + 2 * pvr_twiddle(x & ~1u, y, t.width, t.height)),
+                                vram16_64(from + 2 * pvr_twiddle(x | 1u, y, t.width, t.height)), x & 1);
     }
     if (mipmap) {  // 16 bits twiddled, maior nivel
         const uint32_t i = pvr_twiddle(x, y, t.width, t.height);
