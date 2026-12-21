@@ -7,6 +7,7 @@
 
 #include "render/kamui/list_sink.h"
 #include "render/soft/soft_device.h"
+#include "render/vulkan/vk_device.h"
 #include "render_devices.h"
 
 #include <string>
@@ -86,4 +87,29 @@ HH_TEST(hh15_render_devices_produto_desenha_a_ir_do_list_sink) {
 
     rc::install_renderer(rc::Mode::Off);  // descarta
     HH_CHECK(!rc::draws_lists() && rc::renderer_stats().renders == 0 && rc::renderer_summary().empty());
+}
+
+// Um pedido acima do que a GPU comporta (VulkanStats::max_internal_height) e reduzido: o Vulkan continua desenhando, em
+// vez de falhar e cair no software. E a imagem maior e achada pelo quadro exibido.
+HH_TEST(resolucao_interna_limitada_pela_gpu) {
+    std::string err;
+    if (!nr::vulkan_shared(&err)) return;  // sem Vulkan
+    const uint32_t        limit = nr::vulkan_shared(&err)->stats().max_internal_height;
+    const km::ListFrame   lf    = triangle(false);
+    std::vector<uint32_t> image(32 * 32);
+    rc::install_renderer(rc::Mode::Native);
+    rc::set_scale(4.5f);  // 2160 / 480
+    HH_CHECK(rc::draw_list(lf, 32, 32, image));
+    HH_CHECK(rc::renderer_stats().hires_w == 144 && rc::renderer_stats().hires_h == 144);
+    const rc::HiresImage  big = rc::hires_for(image, 32, 32);
+    std::vector<uint32_t> px;
+    HH_CHECK(big.seq && big.width == 144 && big.rows == 144 && rc::read_hires(big, px) && px.size() == 144u * 144u);
+
+    rc::set_scale(float(limit) / 32.f * 4.f);
+    HH_CHECK(rc::draw_list(lf, 32, 32, image));
+    const rc::Stats& s = rc::renderer_stats();
+    HH_CHECK(s.vk_frames == 2 && s.vk_failures == 0 && s.soft_frames == 0);
+    HH_CHECK(s.hires_h > 144 && s.hires_h <= limit);
+    rc::set_scale(1.f);
+    rc::install_renderer(rc::Mode::Off);
 }

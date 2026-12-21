@@ -142,9 +142,14 @@ void onVblank(void*) {
         transitional::kamui::video_frame(g_frame.argb, g_frame.width, g_frame.height);
     else
         pvr_video_frame(g_frame.argb, g_frame.width, g_frame.height);
+    g_frame.hiresSeq = 0;
+    if (transitional::render_capture::scale() != 1.f) {  // antes do filme: o que vale e o quadro do jogo
+        const auto big   = transitional::render_capture::hires_for(g_frame.argb, g_frame.width, g_frame.height);
+        g_frame.hiresSeq = big.seq, g_frame.hiresY0 = big.y0, g_frame.hiresRows = big.rows;
+    }
     if (transitional::audio::installed()) transitional::audio::pump(g_ctx);  // HH14: o som ate este VBlank
     if (transitional::video::installed())  // HH12: o quadro do filme nativo no lugar do quadro do PVR (como no N5 do BS)
-        transitional::video::compose_frame(g_frame.argb, g_frame.width, g_frame.height);
+        if (transitional::video::compose_frame(g_frame.argb, g_frame.width, g_frame.height)) g_frame.hiresSeq = 0;
     g_frame.vblank = r.vblanks;
     g_frame.reads  = maple_cond_seq(0);
     bool blank     = true;
@@ -362,6 +367,7 @@ HostResult host_run(const HostOptions& opt) {
             // ou sombra)
             const auto rm = opt.render == RenderProvider::Native ? transitional::render_capture::Mode::Native
                                                                  : transitional::render_capture::Mode::Software;
+            if (opt.render == RenderProvider::Native) transitional::render_capture::set_scale(float(opt.internalHeight) / 480.f);
             transitional::render_capture::install_renderer(rm);
             transitional::render_capture::install(rm);
         }
@@ -485,6 +491,7 @@ HostResult host_run(const HostOptions& opt) {
         std::fputs(transitional::elevacao::summary().c_str(), stderr);
     transitional::elevacao::install(transitional::elevacao::Modo::Gerado);
     transitional::render_capture::install_renderer(transitional::render_capture::Mode::Off);
+    transitional::render_capture::set_scale(1.f);
     if (transitional::time::installed()) {
         transitional::time::uninstall();
         std::fputs(transitional::time::progress_summary().c_str(), stderr);

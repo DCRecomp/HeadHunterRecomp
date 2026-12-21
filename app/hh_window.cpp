@@ -8,6 +8,9 @@
 //
 //   HeadHunter [--data <pasta>] [--vblanks N] [--rtc <segundos Unix>] [--log <arquivo> --hash-every K]
 //              [--tempo legado|nativo|experimental] [--saves-pasta <pasta> | --saves-portatil] [--mods <pasta>]
+//              [--resolucao 480|720|960|1080|1440|2160]
+// Resolucao interna (--resolucao, altura do render 3D em 4:3; 2160 = 4K, 2880x2160): so no render nativo (Vulkan). Acima
+// de 480 a janela apresenta direto pelo Vulkan (window_present); se ele falhar, volta a apresentacao SDL em 640x480.
 // HH15 (fim do legado no produto): --arquivos/--controles/--saves/--video/--audio legado exigem o hardware simulado
 // (drive, Maple, VMU, AICA) e sao recusados com saida 2; ficam no hh-run (verificacao). As opcoes "nativo" continuam
 // aceitas.
@@ -52,6 +55,8 @@
 #include "platform/input.h"
 #include "platform/install_config.h"
 #include "platform/saves.h"
+#include "resolucao.h"
+#include "window_present.h"
 #include "hh_verified_files.h"
 
 #include <SDL3/SDL.h>
@@ -75,6 +80,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 
 namespace fs = std::filesystem;
 
@@ -100,10 +106,9 @@ std::string keyName(SDL_Keycode k) {
 }
 
 struct Shared {
-    std::mutex            mu;
-    std::vector<uint32_t> argb;
-    uint32_t              w = 0, h = 0;
-    uint64_t              seq = 0;
+    std::mutex    mu;
+    hh::HostFrame frame;
+    uint64_t      seq = 0;
 };
 
 namespace ni = hh::native::input;
@@ -293,6 +298,8 @@ int main(int argc, char** argv) {
         else if (a == "--render" && i + 1 < argc &&
                  (std::string(argv[i + 1]) == "software" || std::string(argv[i + 1]) == "nativo"))
             opt.render = std::string(argv[++i]) == "nativo" ? hh::RenderProvider::Native : hh::RenderProvider::Software, renderSet = true;
+        else if (a == "--resolucao" && i + 1 < argc && hh::parse_internal_height(argv[i + 1]))
+            opt.internalHeight = *hh::parse_internal_height(argv[++i]);
         else if (a == "--saves-portatil") savesPortable = true;
         else if (a == "--saves-exportar" && i + 1 < argc) vmsExport = argv[++i];
         else if (a == "--saves-importar" && i + 1 < argc) vmsImport = argv[++i];
@@ -306,6 +313,7 @@ int main(int argc, char** argv) {
                                  "[--log <arquivo> --hash-every K] [--headless] [--arquivos legado|nativo] "
                                  "[--tempo legado|nativo|experimental] [--controles legado|nativo] [--saves legado|nativo] "
                                  "[--saves-pasta <pasta> | --saves-portatil] [--video legado|nativo] [--audio legado|nativo] [--render software|nativo] "
+                                 "[--resolucao 480|720|960|1080|1440|2160] "
                                  "[--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
                                  "[--estado <arquivo> [--estado-cada K]]\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-exportar <pasta>\n"
@@ -395,6 +403,10 @@ int main(int argc, char** argv) {
     // o --headless (verificacao do produto: o roteiro newgame_area1_nativo) usa os provedores nativos, com os saves num
     // cartao temporario (abaixo), sem audio no dispositivo e o render por software (verificacao sem depender da GPU)
     if (headless && !renderSet) opt.render = hh::RenderProvider::Software;  // HH13: verificacao sem depender da GPU
+    if (opt.internalHeight != 480 && opt.render != hh::RenderProvider::Native) {
+        std::fprintf(stderr, "[render] --resolucao so vale no render nativo (Vulkan): ignorada\n");
+        opt.internalHeight = 480;
+    }
     opt.videoAudio = !headless;  // HH12: audio dos filmes nativos so com a janela (headless: saida nula)
     opt.audioDevice = !headless;
     // modo portatil gravado pelo Recompiler (instalacao.toml ao lado do executavel; vale ao abrir o jogo direto)
@@ -559,8 +571,7 @@ int main(int argc, char** argv) {
         }
         if (headless) return;
         std::lock_guard lk(shared.mu);
-        shared.argb = f.argb;
-        shared.w = f.width, shared.h = f.height;
+        shared.frame = f;
         ++shared.seq;
     };
 
@@ -573,13 +584,33 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
             return 1;
         }
-        SDL_Window*   win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, SDL_WINDOW_RESIZABLE);
-        SDL_Renderer* ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
-        if (!ren || !SDL_SetRenderLogicalPresentation(ren, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
+        SDL_Window*   win = nullptr;
+        SDL_Renderer* ren = nullptr;
+        auto          openSdl = [&] {  // a apresentacao de sempre: a imagem de 640x480 pelo SDL_Renderer
+            win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, SDL_WINDOW_RESIZABLE);
+            ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
+            if (!ren || !SDL_SetRenderLogicalPresentation(ren, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX)) return false;
+            SDL_SetRenderVSync(ren, 1);  // sem vsync o quadro ainda aparece; nao e erro
+            return true;
+        };
+        std::unique_ptr<hh::VulkanPresenter> direct;  // --resolucao acima de 480
+        if (opt.internalHeight != 480) {
+            std::string why;
+            if (hh::vulkan_presenter_prepare(&why)) {
+                win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
+                if (win) direct = hh::make_vulkan_presenter(win, &why);
+                else why = SDL_GetError();
+            }
+            if (!direct) {
+                std::fprintf(stderr, "[apresentacao] Vulkan direta indisponivel (%s): resolucao interna de 480\n", why.c_str());
+                if (win) SDL_DestroyWindow(win), win = nullptr;
+                opt.internalHeight = 480;
+            }
+        }
+        if (!direct && !openSdl()) {
             std::fprintf(stderr, "janela: %s\n", SDL_GetError());
             return 1;
         }
-        SDL_SetRenderVSync(ren, 1);  // sem vsync o quadro ainda aparece; nao e erro
 
         std::atomic<bool> finished{false};
         std::thread       game([&] {
@@ -587,6 +618,8 @@ int main(int argc, char** argv) {
             finished = true;  // limite, saida do jogo ou erro: a janela fecha
         });
 
+        hh::HostFrame frame;         // o quadro que a janela mostra
+        int           failures = 0;  // apresentacoes diretas seguidas que falharam
         SDL_Texture* tex = nullptr;
         uint32_t     tw = 0, th = 0;
         uint64_t     shown   = 0;
@@ -608,30 +641,48 @@ int main(int argc, char** argv) {
                     gamepadEvent(*input, e);
                 }
             }
+            bool fresh = false;
             {
                 std::lock_guard lk(shared.mu);
-                if (shared.seq != shown && shared.w && shared.h) {
-                    if (!tex || tw != shared.w || th != shared.h) {
-                        if (tex) SDL_DestroyTexture(tex);
-                        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
-                                                int(shared.w), int(shared.h));
-                        tw = shared.w, th = shared.h;
-                    }
-                    if (!tex || !SDL_UpdateTexture(tex, nullptr, shared.argb.data(), int(shared.w * 4)))
-                        presentError = std::string("textura do quadro: ") + SDL_GetError();
-                    shown = shared.seq;
+                if (shared.seq != shown && shared.frame.width && shared.frame.height) {
+                    std::swap(frame, shared.frame);  // a thread do jogo escreve o quadro inteiro de novo
+                    shown = shared.seq, fresh = true;
                 }
             }
-            SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
-            if (!SDL_RenderClear(ren) || (tex && !SDL_RenderTexture(ren, tex, nullptr, nullptr)) ||
-                !SDL_RenderPresent(ren))
-                presentError = std::string("apresentacao: ") + SDL_GetError();
+            if (direct) {
+                if (direct->present(frame, shown, true)) failures = 0;
+                else if (++failures >= 30) {  // nao voltou: a apresentacao SDL ate o fim da sessao
+                    std::fprintf(stderr, "[apresentacao] Vulkan direta falhou: apresentacao SDL em 640x480\n");
+                    direct.reset();
+                    SDL_DestroyWindow(win);
+                    if (!openSdl()) presentError = std::string("janela: ") + SDL_GetError();
+                    fresh = frame.width && frame.height;
+                } else SDL_Delay(10);
+            }
+            if (!direct && presentError.empty()) {
+                if (fresh) {
+                    if (!tex || tw != frame.width || th != frame.height) {
+                        if (tex) SDL_DestroyTexture(tex);
+                        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
+                                                int(frame.width), int(frame.height));
+                        tw = frame.width, th = frame.height;
+                    }
+                    if (!tex || !SDL_UpdateTexture(tex, nullptr, frame.argb.data(), int(frame.width * 4)))
+                        presentError = std::string("textura do quadro: ") + SDL_GetError();
+                }
+                SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+                if (!SDL_RenderClear(ren) || (tex && !SDL_RenderTexture(ren, tex, nullptr, nullptr)) ||
+                    !SDL_RenderPresent(ren))
+                    presentError = std::string("apresentacao: ") + SDL_GetError();
+            }
             if (!presentError.empty() || finished.load()) running = false;
         }
         stop = true;  // o jogo para no proximo VBlank ou ponto de poll (hh_host)
         game.join();
         if (tex) SDL_DestroyTexture(tex);
-        SDL_DestroyRenderer(ren);
+        if (direct) std::fputs(direct->stats().c_str(), stderr);
+        direct.reset();  // antes da janela (a superficie e dela)
+        if (ren) SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);
         SDL_Quit();
     }

@@ -15,6 +15,8 @@
 #include "input_bridge.h"
 #include "input/input.h"
 #include "platform/input.h"
+#include "render_devices.h"
+#include "resolucao.h"
 
 #include <iterator>
 #include <memory>
@@ -61,7 +63,7 @@ int usage() {
     std::fprintf(stderr, "uso: hh-run --data <pasta> [--vblanks N] [--capture <pasta> [--every K]] [--rtc <segundos Unix>]"
                          " [--watch <endereco>]... [--arquivos legado|nativo] [--tempo legado|nativo|experimental]"
                          " [--controles legado|nativo] [--saves legado|nativo [--saves-pasta <pasta>]] [--video legado|nativo] [--audio legado|nativo]"
-                         " [--render software|nativo] [--sistema hle|nativo]"
+                         " [--render software|nativo] [--resolucao 480|720|960|1080|1440|2160] [--sistema hle|nativo]"
                          " [--mods <pasta>]\n");
     return 2;
 }
@@ -103,6 +105,7 @@ int main(int argc, char** argv) {
             opt.audio = std::string(v) == "nativo" ? hh::AudioProvider::Native : hh::AudioProvider::Legacy;
         else if (a == "--render" && (v = next()) && (std::string(v) == "software" || std::string(v) == "nativo"))
             opt.render = std::string(v) == "nativo" ? hh::RenderProvider::Native : hh::RenderProvider::Software;
+        else if (a == "--resolucao" && (v = next()) && hh::parse_internal_height(v)) opt.internalHeight = *hh::parse_internal_height(v);
         else if (a == "--sistema" && (v = next()) && (std::string(v) == "hle" || std::string(v) == "nativo"))
             opt.system = std::string(v) == "nativo" ? hh::SystemProvider::Native : hh::SystemProvider::Hle, systemSet = true;
         else return usage();
@@ -148,6 +151,13 @@ int main(int argc, char** argv) {
             char name[64];
             std::snprintf(name, sizeof name, "frame_%06llu.ppm", (unsigned long long)f.vblank);
             writePpm(capture / name, f.argb, f.width, f.height);
+            // --resolucao: a imagem maior do mesmo quadro (onFrame roda na thread do jogo)
+            std::vector<uint32_t> big;
+            if (const auto h = hh::transitional::render_capture::hires_for(f.argb, f.width, f.height);
+                f.hiresSeq && h.seq && hh::transitional::render_capture::read_hires(h, big)) {
+                std::snprintf(name, sizeof name, "interna_%06llu.ppm", (unsigned long long)f.vblank);
+                writePpm(capture / name, big, h.width, h.rows);
+            }
         }
     };
 

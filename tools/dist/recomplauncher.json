@@ -29,6 +29,22 @@
   "start": {
     "program": ["HeadHunter/HeadHunter.exe"]
   },
+  "settings": [
+    {
+      "id": "internal-resolution",
+      "label": "Internal resolution",
+      "help": "Renders the 3D scene with more detail. Needs Vulkan; menus and movies keep their original detail.",
+      "group": "Graphics",
+      "in": "args",
+      "choices": [
+        { "label": "Original (640x480)", "args": [] },
+        { "label": "1280x960", "args": ["--resolucao", "960"] },
+        { "label": "1440x1080", "args": ["--resolucao", "1080"] },
+        { "label": "1920x1440", "args": ["--resolucao", "1440"] },
+        { "label": "2880x2160 (4K)", "args": ["--resolucao", "2160"] }
+      ]
+    }
+  ],
   "saves": ["{documents}/DC-Recomp/Head Hunter/saves"],
   "exit_codes": {
     "0": "ok",

@@ -11,7 +11,7 @@ Confere o perfil contra os contratos do proprio projeto, sem dados do jogo:
 - prepare.version e o marcador que o make_builder.ps1 troca pela versao do produto.
 Com HH_RECOMPLAUNCHER_SCHEMA (o esquema baixado de recomplauncher.com) e o jsonschema disponivel, valida tambem por ele.
 
-uso: test_recomplauncher.py <raiz do projeto> [<hh-builder.exe>]
+uso: test_recomplauncher.py <raiz do projeto> [<hh-builder.exe> [<HeadHunter.exe>]]
 """
 import json
 import os
@@ -20,10 +20,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 BUILDER = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else ''
+GAME = os.path.abspath(sys.argv[3]) if len(sys.argv) > 3 else ''
 PERFIL = os.path.join(ROOT, 'tools', 'dist', 'recomplauncher.json')
 CAMPOS = {'$schema', 'format', 'name', 'repo', 'inputs', 'game', 'start', 'prepare', 'config', 'folders', 'exit_codes',
           'settings', 'groups', 'saves', 'games', 'looks', 'mods', 'actions', 'requires', 'min'}
@@ -139,6 +141,30 @@ class Perfil(unittest.TestCase):
             self.assertLessEqual(float(l.split()[1]), 1.0)
         self.assertNotIn('[progresso]', r.stdout)
         self.assertFalse(os.path.exists(os.path.join(d, 'instalacao', 'HeadHunter', 'HeadHunter.exe')))
+
+    def codigo_do_jogo(self, args):
+        missing = Path(ROOT, 'tmp', 'recomplauncher-sem-dados', 'data')
+        self.assertFalse(missing.exists())
+        r = subprocess.run([GAME, '--data', str(missing), *args], capture_output=True, timeout=30,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        return r.returncode
+
+    def test_opcoes_da_interface_sao_aceitas_pelo_jogo(self):
+        if not GAME:
+            self.skipTest('sem o HeadHunter.exe')
+        for setting in self.p['settings']:
+            self.assertEqual(setting['in'], 'args')
+            self.assertEqual(setting['choices'][0]['args'], [])
+            for choice in setting['choices']:
+                with self.subTest(setting=setting['id'], choice=choice['label']):
+                    self.assertEqual(self.codigo_do_jogo(choice['args']), 1)  # aceito; a falha e da pasta ausente
+
+    def test_resolucao_invalida_e_recusada(self):
+        if not GAME:
+            self.skipTest('sem o HeadHunter.exe')
+        for args in (['--resolucao'], ['--resolucao', '0'], ['--resolucao', '1000'], ['--resolucao', '4320']):
+            with self.subTest(args=args):
+                self.assertEqual(self.codigo_do_jogo(args), 2)
 
 
 if __name__ == '__main__':
