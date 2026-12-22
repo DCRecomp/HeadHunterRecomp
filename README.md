@@ -100,6 +100,8 @@ O que mais ajuda agora:
   funciona. **Corrigido na v0.12.0**: use a versão mais recente.
 - **v0.12.1 e anteriores:** o jogo para depois do primeiro túnel, ao chegar à mansão. **Corrigido na v0.13.0** na nossa
   reprodução; se ainda parar, grave com o F5 e abra uma issue.
+- **RecompLauncher, ao passar para a v0.14.0:** as três opções de vídeo voltam ao padrão uma vez, porque agora usam o mesmo arquivo
+  do menu do jogo. Quem jogava em 4K precisa escolher de novo.
 - Os testes foram feitos só numa NVIDIA RTX 5080. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
 - O menu ainda não tem proporção 16:9 (o jogo é 4:3), limite de FPS (o jogo roda sempre a 59,94) nem idioma.
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
@@ -187,7 +189,7 @@ C++*, and optionally [FFmpeg](https://ffmpeg.org/download.html) on `PATH` (witho
 Download the Builder zip from [Releases](https://github.com/DCRecomp/HeadHunterRecomp/releases), run
 `HeadHunter-Recompiler.exe`, pick both discs and an output folder, then start `HeadHunter.exe`.
 
-Default keys: arrows = D-pad, I/J/K/L = analog stick, Z/X/A/S = A/B/X/Y, Q/W = L/R triggers, Enter = Start, Esc = quit.
+Default keys: arrows = D-pad, I/J/K/L = analog stick, Z/X/A/S = A/B/X/Y, Q/W = L/R triggers, Enter = Start. Esc, F10 or Back on the controller opens the options menu.
 Saves go to `Documents\DC-Recomp\Head Hunter\saves`.
 
 Please play as far as you can, especially the disc 1 → disc 2 transition, and report problems in
