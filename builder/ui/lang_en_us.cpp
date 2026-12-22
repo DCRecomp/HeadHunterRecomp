@@ -57,6 +57,8 @@ const Entry kEntries[] = {
     {"msg.missing_input", L"Choose the images of both discs and the installation folder."},
     {"msg.success", L"Head Hunter was recompiled, tested and installed in:\n{0}\n\nUse \"Play\" or \"Open folder\". The game contains code derived from your copy: use it only on your computer and do not publish it."},
     {"msg.previous_not_archived", L"\n\nNote: the previous version could not be stored as HeadHunter.anterior. It remains in a folder next to the installation; details in: {0}"},
+    {"msg.movies_ffmpeg", L"\n\nWarning: the game was installed WITHOUT its movies because FFmpeg was not found. Install FFmpeg, make sure it is on PATH, and recompile to add them."},
+    {"msg.movies_codec", L"\n\nWarning: the game was installed WITHOUT its movies because Windows has no H.264/AAC encoder. Install the Media Feature Pack and recompile to add them."},
     {"msg.close_running", L"The build is in progress. Cancel and exit?"},
     {"msg.kit_missing", L"Recompiler files are missing (kit folder). Extract the complete distribution again."},
     {"msg.existing", L"There is already an installation in:\n{0}\n\nIt will be updated. Saved games, mods and your other files are kept, and the current version is stored in {1}.\n\nContinue?"},

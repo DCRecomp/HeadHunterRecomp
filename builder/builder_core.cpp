@@ -561,6 +561,23 @@ void install_swap(const fs::path& stage, const fs::path& dest, const std::functi
     if (hadOld) archivePrevious(parent, dest, backup);
 }
 
+const char* movies_skipped_key(const Result& r) {
+    if (r.moviesSkipped.empty()) return "";
+    return r.moviesSkipped.find("FFmpeg") != std::string::npos ? "msg.movies_ffmpeg" : "msg.movies_codec";
+}
+
+std::string movies_skipped_text(const Result& r, bool english) {
+    if (r.moviesSkipped.empty()) return {};
+    const bool ffmpeg = r.moviesSkipped.find("FFmpeg") != std::string::npos;
+    if (english)
+        return std::string("WARNING: the game was installed WITHOUT its movies. ") +
+               (ffmpeg ? "Install FFmpeg, make sure it is on PATH" : "Install the Windows Media Feature Pack") +
+               " and set up the game again to add them.";
+    return std::string("aviso: o jogo foi instalado SEM os filmes. ") +
+           (ffmpeg ? "Instale o FFmpeg, deixe-o no PATH" : "Instale o Media Feature Pack do Windows") +
+           " e gere o jogo de novo para inclui-los.";
+}
+
 Result build(const Request& req, const Callbacks& cb) {
     Result res;
     std::error_code ec;
@@ -822,6 +839,7 @@ Result build(const Request& req, const Callbacks& cb) {
                 if (cb.cancel && cb.cancel->load()) throw Cancelled{};
                 throw StepError(ErrorKind::Data, "falha ao converter os filmes: " + merr);
             }
+            res.moviesSkipped = mr.unavailable;
             log("filmes: " + std::to_string(mr.converted) + " convertidos, " + std::to_string(mr.reused) + " reaproveitados" +
                 (mr.unavailable.empty() ? std::string() : " (NAO convertidos: " + mr.unavailable + ")"));
         }

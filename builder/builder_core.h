@@ -85,6 +85,7 @@ struct Result {
     Step                  failedStep = Step::Validate;
     std::string           error;       // mensagem para o usuario
     std::string           warning;     // sucesso com ressalva (versao anterior nao arquivada: ArchiveError)
+    std::string           moviesSkipped;  // jogo instalado sem os filmes: o motivo tecnico (MovieBuildResult::unavailable)
     std::filesystem::path installDir;  // <out>\HeadHunter
     std::filesystem::path exe;         // <out>\HeadHunter\HeadHunter.exe
     std::filesystem::path logFile;     // <out>\.hh-build\builder.log
@@ -92,6 +93,11 @@ struct Result {
 };
 
 Result build(const Request& req, const Callbacks& cb);
+
+// Aviso do jogo instalado sem os filmes: o que instalar e o que fazer depois. Vazio se os filmes estao la.
+// movies_skipped_key: chave do catalogo da interface; movies_skipped_text: linha do hh-builder (ingles no RecompLauncher).
+const char* movies_skipped_key(const Result& r);
+std::string movies_skipped_text(const Result& r, bool english);
 
 // Instalacao que um build em <outDir>\<installName> substituiria (para os avisos da interface).
 struct InstallInfo {

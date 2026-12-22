@@ -208,6 +208,11 @@ int main() {
     if (r.ok) {
         out("instalado: " + path_text(r.exe) + "\n");
         if (!r.warning.empty()) out("aviso: " + r.warning + "\n");
+        if (const std::string m = movies_skipped_text(r, launcherProgress); !m.empty()) {
+            // o passo do progresso e o que o RecompLauncher mostra durante a instalacao
+            if (launcherProgress) out("progress 1.00 Installed without movies (FFmpeg or Windows codec missing)\n");
+            out(m + "\n");
+        }
         return 0;
     }
     out(std::string("falhou em \"") + step_name(r.failedStep) + "\": " + r.error + "\n");

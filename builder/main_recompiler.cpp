@@ -312,7 +312,8 @@ void onDone(Result* r) {
         if (!quiet) {
             std::wstring m = tr("msg.success", {res->installDir.native()});
             if (!res->warning.empty()) m += tr("msg.previous_not_archived", {res->logFile.native()});
-            ask(m, res->warning.empty() ? MB_ICONINFORMATION : MB_ICONWARNING);
+            if (!res->moviesSkipped.empty()) m += tr(movies_skipped_key(*res));
+            ask(m, res->warning.empty() && res->moviesSkipped.empty() ? MB_ICONINFORMATION : MB_ICONWARNING);
         }
     } else if (res->cancelled) {
         g.exitCode = 3;

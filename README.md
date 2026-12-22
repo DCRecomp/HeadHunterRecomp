@@ -23,7 +23,7 @@ O código do jogo é convertido do processador do Dreamcast (SH-4) para C++ e co
 | Windows 10 ou 11, 64 bits | sim | Linux ainda não (planejado) |
 | Os **dois discos** de Head Hunter em `.cdi` | sim | versão **MK-5104150 V1.006**. O Builder confere os discos e recusa outra versão |
 | [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) 2022 ou 2026 | sim | na instalação, marque **"Desenvolvimento para desktop com C++"**. O jogo é compilado na sua máquina |
-| [FFmpeg](https://ffmpeg.org/download.html) no `PATH` | não | sem ele, o jogo é instalado **sem os filmes** |
+| [FFmpeg](https://ffmpeg.org/download.html) no `PATH` | não | sem ele, o jogo é instalado **sem os filmes** (o Builder avisa no fim; instale e gere de novo) |
 | Placa de vídeo com Vulkan | recomendado | sem Vulkan, o jogo desenha por software (mais lento) |
 | Espaço em disco | sim | a instalação pronta ocupa cerca de 3 GB, e a compilação usa espaço extra durante o processo |
 
