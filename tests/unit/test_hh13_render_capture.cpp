@@ -853,6 +853,7 @@ HH_TEST(list_sink_counts_unsupported_like_the_capture) {
     km::ListFrame lf;
     s.list.build(rc::last_frame().cl.frame, rc::last_frame().texture_stride, lf);
     HH_CHECK(lf.unsupported == 3 && rc::last_frame().skipped_params == 3 && lf.cl.draws.empty());
+    HH_CHECK(lf.unsupported_tcw != 0 && !hh::native::render::kamui::texture_supported(lf.unsupported_tcw));
 }
 
 // HH15.7c: o estado nativo (native/render/kamui: estado do quadro, memoria das texturas, imagem exibida) da os mesmos

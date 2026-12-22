@@ -100,4 +100,22 @@ struct HostResult {
 // (input_set_source). Uma execucao por processo.
 HostResult host_run(const HostOptions& opt);
 
+// Contadores do jogo para o relatorio de diagnostico (bug_report.h): acumulados desde a abertura.
+struct HostDiagnostics {
+    uint64_t    padReads = 0;  // leituras do controle (nativo ou legado)
+    uint64_t    renders = 0, draws = 0, vkFailures = 0;
+    double      gpuMsTotal = 0;
+    std::string vkDevice, renderError;  // vazio = render por software; o primeiro erro do render
+    uint64_t    audioQueued = 0, audioUnderruns = 0, audioDropped = 0, audioReopens = 0, audioWriteErrors = 0;
+    bool        audioLost = false;
+    uint64_t    movieOpens = 0, movieAbsent = 0, movieFrames = 0, movieSkipped = 0, movieErrors = 0;
+    std::string movie;  // ultimo filme aberto
+    int         disc = 0;
+    uint64_t    filesOpened = 0;
+    std::vector<std::string> recentFiles;  // so nomes logicos do disco, do mais antigo ao mais novo
+    std::string summaries;                 // resumos dos provedores (com `summaries` em host_diagnostics)
+};
+// So na thread do jogo, dentro de HostOptions::onFrame.
+void host_diagnostics(HostDiagnostics& d, bool summaries);
+
 } // namespace hh

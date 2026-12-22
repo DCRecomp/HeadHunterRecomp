@@ -104,6 +104,18 @@ Abra uma [issue](https://github.com/DCRecomp/HeadHunterRecomp/issues) com:
 - o que aconteceu e o que deveria acontecer;
 - se o **Builder** falhou: o arquivo `builder.log`, que fica na pasta `.hh-build` dentro da pasta de saída.
 
+**Melhor ainda, grave o problema com o F5:**
+
+1. No jogo, chegue perto do ponto do problema e aperte **F5**. Aparece `GRAVANDO RELATORIO` no canto da janela.
+2. Repita o que dá errado e aperte **F5** de novo. Se o jogo parar com erro ou for fechado antes, o relatório é salvo
+   sozinho.
+3. Anexe na issue o `HeadHunter-report-<data>-<hora>.zip` de `Documentos\DC-Recomp\Head Hunter\reports`.
+
+O arquivo tem a versão, o Windows, o processador e a placa de vídeo, as opções, os tempos de quadro e do áudio (desde 10
+segundos antes do F5), onde o jogo está, os botões apertados desde a abertura, as mensagens de erro e uma captura da tela.
+Nada é enviado pela internet, o nome do usuário do Windows sai dos caminhos e nem os saves nem os arquivos do jogo entram.
+O F5 é reservado: não funciona como tecla no `controles.toml`.
+
 **Não anexe** os discos `.cdi`, a pasta `data` nem o `HeadHunter.exe` gerado: eles contêm material do jogo e não podem
 ser distribuídos.
 
@@ -167,6 +179,10 @@ Saves go to `Documents\DC-Recomp\Head Hunter\saves`.
 
 Please play as far as you can, especially the disc 1 → disc 2 transition, and report problems in
 [Issues](https://github.com/DCRecomp/HeadHunterRecomp/issues) with your `VERSAO.txt`, your hardware, and where in the game
-it happened. Never attach disc images or the generated `data` folder.
+it happened. **Best of all, record it:** press **F5** shortly before the problem, reproduce it, and press **F5** again (if the game
+stops or is closed, the report is saved by itself). Attach `HeadHunter-report-<date>-<time>.zip` from
+`Documents\DC-Recomp\Head Hunter\reports`: version, hardware, options, frame and audio timings, where the game is, button
+presses, error messages and one screenshot. Nothing is sent over the internet and your Windows user name is removed from
+paths. Never attach disc images or the generated `data` folder.
 
 License: MIT (`LICENSE`).

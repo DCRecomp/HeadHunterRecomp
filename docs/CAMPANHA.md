@@ -31,7 +31,7 @@ precisa zerar de novo.
   o jogo segue sozinho para o disco 2 (Aquadome), sem pedir troca de disco nem reiniciar. Salvar também antes dessa
   sequência é uma boa ideia: se a passagem tiver algum problema, a correção retoma desse save.
 - Anote a hora dos momentos marcantes (chefes, áreas novas) e de qualquer defeito: ajuda a achar o ponto na gravação.
-  (Checkpoints por tecla, como o F5 do BS, ainda não existem.)
+  (Checkpoints por tecla ainda não existem; o F5 grava um relatório de diagnóstico, ver o README.)
 - Explore como num jogo normal: menus, opções, armas e áreas opcionais aumentam a cobertura que a conversão do código
   usa.
 - Pular filmes com START é permitido. **Deixe terminar o último filme** (os créditos): é ele que marca a campanha como

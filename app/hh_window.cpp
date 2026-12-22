@@ -40,7 +40,8 @@
 // --log grava "quadro N: LxA hash H" a cada K VBlanks (mesmo hash do hh-run): prova que a
 // execucao na janela e a mesma do modo headless com o mesmo roteiro.
 // Pasta de dados padrao: data\ ao lado do executavel. Teclas padrao (runtime/input):
-// setas = direcional, ENTER = START, Z/X/A/S = A/B/X/Y. ESC fecha.
+// setas = direcional, ENTER = START, Z/X/A/S = A/B/X/Y. ESC fecha. F5 (reservada) comeca e termina a gravacao de
+// diagnostico (bug_report.h), salva em --relatorios-pasta (padrao: Documentos\DC-Recomp\Head Hunter\reports).
 //
 // Fase hibrida: liga o runtime temporario (removido do produto no HH15).
 #include "cpu/sh4_runtime.h"  // HH16.0: sh4_session_context (--estado)
@@ -53,6 +54,7 @@
 #include "platform/install_config.h"
 #include "platform/saves.h"
 #include "hh_verified_files.h"
+#include "report_window.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -251,6 +253,7 @@ int main(int argc, char** argv) {
     std::string     recordPath, replayPath;  // HH16.0
     std::string     statePath;               // HH16.0: --estado
     uint64_t        stateEvery = 60;         // --estado-cada
+    fs::path        reportsDir;              // --relatorios-pasta (F5)
     opt.realtime = true;
     opt.saves    = hh::SavesProvider::Native;
     opt.video    = hh::VideoProvider::Native;  // HH12: filmes nativos padrao na janela (promovido; legado como reserva)
@@ -294,6 +297,7 @@ int main(int argc, char** argv) {
                  (std::string(argv[i + 1]) == "software" || std::string(argv[i + 1]) == "nativo"))
             opt.render = std::string(argv[++i]) == "nativo" ? hh::RenderProvider::Native : hh::RenderProvider::Software, renderSet = true;
         else if (a == "--saves-portatil") savesPortable = true;
+        else if (a == "--relatorios-pasta" && i + 1 < argc) reportsDir = argv[++i];
         else if (a == "--saves-exportar" && i + 1 < argc) vmsExport = argv[++i];
         else if (a == "--saves-importar" && i + 1 < argc) vmsImport = argv[++i];
         else if (a == "--saves-nome" && i + 1 < argc) vmsName = argv[++i];
@@ -307,7 +311,7 @@ int main(int argc, char** argv) {
                                  "[--tempo legado|nativo|experimental] [--controles legado|nativo] [--saves legado|nativo] "
                                  "[--saves-pasta <pasta> | --saves-portatil] [--video legado|nativo] [--audio legado|nativo] [--render software|nativo] "
                                  "[--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
-                                 "[--estado <arquivo> [--estado-cada K]]\n"
+                                 "[--estado <arquivo> [--estado-cada K]] [--relatorios-pasta <pasta>]\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-exportar <pasta>\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-importar <arquivo.vms> "
                                  "[--saves-nome <NOME>]\n");
@@ -421,6 +425,25 @@ int main(int argc, char** argv) {
         }
     }
 
+    // F5: gravacao de diagnostico (bug_report.h). Relatorios ao lado dos saves: Documentos\DC-Recomp\Head Hunter\reports,
+    // ou reports\ ao lado do executavel no modo portatil.
+    std::unique_ptr<hh::diag::ReportWindow> report;
+    if (!headless) {
+        hh::diag::ReportWindow::Options ro;
+        const fs::path base = savesPortable ? exeDir() : defaultSavesRoot().parent_path();
+        ro.dir       = !reportsDir.empty() ? reportsDir : base / "reports";
+        ro.shownDir  = reportsDir.empty() && base.filename() == L"Head Hunter" ? "Documents\\DC-Recomp\\Head Hunter\\reports" : "";
+        ro.dialogs   = !opt.vblankLimit;  // execucao automatica: sem caixa de mensagem
+        ro.about     = std::string("Versao: ") + HH_VERSION_TEXT + "\n";
+        ro.about    += std::string("Render pedido: ") + (opt.render == hh::RenderProvider::Native ? "Vulkan" : "software") +
+                       "; tempo: " + (opt.time == hh::TimeProvider::Experimental ? "logico" : "ciclos") +
+                       "; saves: " + (savesPortable ? "portatil" : "padrao") + "\n";
+        ro.about += "Opcoes:";
+        for (int i = 1; i < argc; ++i) ro.about += std::string(" ") + argv[i];
+        ro.about += argc > 1 ? "\n" : " nenhuma\n";
+        report = std::make_unique<hh::diag::ReportWindow>(std::move(ro));
+    }
+
     // Entrada. Nativo: InputSystem com o roteiro (espectador; ponte do runtime/input), nenhum
     // dispositivo no headless (controle presente e neutro) ou o teclado da janela + controles.
     // Legado: roteiro ou teclado da janela + XInput do runtime/input.
@@ -520,6 +543,11 @@ int main(int argc, char** argv) {
                     input->set_filter([rec](const ni::SampleContext& ctx, const ni::ControllerState& s) {
                         return rec->filter(ctx.sample, s);
                     });
+                } else {  // roteiro.txt do relatorio (F5): so observa, o jogo recebe o estado sem mudanca
+                    input->set_filter([r = report.get()](const ni::SampleContext& ctx, const ni::ControllerState& s) {
+                        r->observe(ctx.sample, s);
+                        return s;
+                    });
                 }
             }
             // o estado e tirado no mesmo ponto na gravacao e na reproducao: uma vez por latch (revisao Codex HH16.P2;
@@ -558,6 +586,7 @@ int main(int argc, char** argv) {
                          (unsigned long long)h);
         }
         if (headless) return;
+        report->on_frame(f);
         std::lock_guard lk(shared.mu);
         shared.argb = f.argb;
         shared.w = f.width, shared.h = f.height;
@@ -581,6 +610,8 @@ int main(int argc, char** argv) {
         }
         SDL_SetRenderVSync(ren, 1);  // sem vsync o quadro ainda aparece; nao e erro
 
+        report->attach(win, ren);
+
         std::atomic<bool> finished{false};
         std::thread       game([&] {
             result   = hh::host_run(opt);
@@ -595,6 +626,9 @@ int main(int argc, char** argv) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
                 if (e.type == SDL_EVENT_QUIT) running = false;
+                // com o aviso do F5 na tela ha duas janelas: fechar a do jogo tem de bastar
+                else if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(win)) running = false;
+                else if (report->key(e)) continue;  // F5: nunca chega ao jogo
                 else if ((e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP) && !e.key.repeat) {
                     if (e.key.key == SDLK_ESCAPE && e.type == SDL_EVENT_KEY_DOWN) running = false;
                     else if (const std::string n = keyName(e.key.key); !n.empty()) {
@@ -626,10 +660,14 @@ int main(int argc, char** argv) {
             if (!SDL_RenderClear(ren) || (tex && !SDL_RenderTexture(ren, tex, nullptr, nullptr)) ||
                 !SDL_RenderPresent(ren))
                 presentError = std::string("apresentacao: ") + SDL_GetError();
+            report->on_present();
             if (!presentError.empty() || finished.load()) running = false;
         }
+        // janela fechada durante a gravacao: salva antes de esperar o jogo (que pode estar travado)
+        if (!finished) report->end(presentError.empty() ? "a janela foi fechada" : "falha da janela", presentError);
         stop = true;  // o jogo para no proximo VBlank ou ponto de poll (hh_host)
         game.join();
+        report->end(result.end == hh::HostEnd::Error ? "o jogo parou com erro" : "o jogo terminou", result.error);
         if (tex) SDL_DestroyTexture(tex);
         SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);

@@ -91,7 +91,10 @@ public:
         list_ = p.list;
         if (!g_.supported || p.list == 1 || p.list == 3) {
             if (p.list == 1 || p.list == 3) modifier(p);
-            else ++out_.skipped_params, ++out_.unsupported;
+            else {
+                if (!out_.unsupported) out_.unsupported_pcw = g_.pcw, out_.unsupported_tsp = g_.tsp, out_.unsupported_tcw = g_.tcw;
+                ++out_.skipped_params, ++out_.unsupported;
+            }
             if (pcw & (1u << 28)) strip_break();
             return;
         }
