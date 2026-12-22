@@ -33,7 +33,7 @@ bool convert_texture(const FrameState& fs, const TextureHeap& heap, const Textur
         heap.read64(base, b.data(), n);
         return b;
     };
-    if (fmt <= 2) {
+    if (fmt <= 3) {  // 16 bits: 1555, 565, 4444 e YUV422
         const auto f = Texel16(fmt);
         if (vq) {
             const auto d = read(2048 + (mip ? mip_offset(fmt, true, w) : 0) + (w / 2) * (h / 2));
@@ -72,7 +72,7 @@ bool convert_texture(const FrameState& fs, const TextureHeap& heap, const Textur
         heap.read64(base, d.data(), uint32_t(d.size()));
         return convert_pal8(std::span<const uint8_t>(d).subspan(skip), w, h, pal, argb);
     }
-    return false;  // YUV, bump, paleta de 4 bits com mipmap: sem conversao nativa
+    return false;  // bump, paleta de 4 bits com mipmap: sem conversao nativa
 }
 
 void texture_bytes(const FrameState& fs, const TextureHeap& heap, const TextureKey& k, std::vector<uint8_t>& raw) {

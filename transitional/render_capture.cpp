@@ -608,7 +608,7 @@ bool convert_texture(const TextureKey& k, std::vector<uint32_t>& argb) {
         pvr_texture_read(base, b.data(), n);
         return b;
     };
-    if (fmt <= 2) {
+    if (fmt <= 3) {  // 16 bits: 1555, 565, 4444 e YUV422
         const auto f = nr::Texel16(fmt);
         if (vq) {
             const auto d = read(2048 + (mip ? pvr_mip_offset(fmt, true, w) : 0) + (w / 2) * (h / 2));
@@ -639,7 +639,7 @@ bool convert_texture(const TextureKey& k, std::vector<uint32_t>& argb) {
         for (uint32_t i = 0; i < 16; ++i) pal[i] = pvr_pal_entry(sel * 16 + i);
         return nr::convert_pal4(read(w * h / 2), w, h, pal, argb);
     }
-    return false;  // paleta de 8 bits, YUV, bump: sem conversao nativa (o jogo nao os usa nos arquivos)
+    return false;  // paleta de 8 bits, bump: sem conversao nativa (o jogo nao os usa nos arquivos)
 }
 
 void texture_source(const TextureKey& k, std::vector<uint8_t>& raw) {
@@ -668,7 +668,7 @@ void texture_source(const TextureKey& k, std::vector<uint8_t>& raw) {
 bool texture_argb(const TextureKey& k, std::vector<uint32_t>& argb, bool& legacy) {
     legacy = false;
     if (convert_texture(k, argb)) return true;
-    // sem conversao nativa (paleta de 8 bits, YUV, bump): o decodificador do legado, o mesmo que o software amostra
+    // sem conversao nativa (paleta de 8 bits, bump): o decodificador do legado, o mesmo que o software amostra
     // (so chegam aqui formatos que ele aceita: os outros nem viram desenho)
     const TexInfo t{k.tcw, k.width, k.height, k.stride};
     argb.resize(size_t(k.width) * k.height);

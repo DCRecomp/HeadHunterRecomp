@@ -10,16 +10,19 @@
 //   dimensao maior).
 // Formatos que o jogo USA (varredura dos 14 181 PVRT dos .NT, docs/N7-PLANO.md secao 12): so 16 bits
 // (565, 4444, 1555) em linear/retangular, twiddled, VQ, VQ pequeno com mipmap, paleta de 4 bits e mipmaps.
-// Nenhum YUV422, bump, 8888 nem paleta de 8 bits nos arquivos: nao convertidos aqui.
+// Bump e 8888: nao convertidos aqui. O Head Hunter usa ainda paleta de 8 bits e YUV422 (inclusive em VQ).
 #include <cstdint>
 #include <span>
 #include <vector>
 
 namespace hh::native::render {
 
-enum class Texel16 : uint8_t { Argb1555 = 0, Rgb565 = 1, Argb4444 = 2 };
+// Os valores sao os do formato no TCW. Yuv422: cada par horizontal de texels (x par, x+1) divide o U (byte baixo do par)
+// e o V (byte baixo do impar); o Y de cada um fica no byte alto.
+enum class Texel16 : uint8_t { Argb1555 = 0, Rgb565 = 1, Argb4444 = 2, Yuv422 = 3 };
 
-uint32_t texel16_to_argb(uint16_t t, Texel16 f);  // 0xAARRGGBB
+uint32_t texel16_to_argb(uint16_t t, Texel16 f);  // 0xAARRGGBB; so os formatos de um texel (nao Yuv422)
+uint32_t yuv_to_argb(uint32_t y, uint32_t u, uint32_t v);  // 0xFFRRGGBB, a conversao do PowerVR2
 uint32_t twiddle_index(uint32_t x, uint32_t y, uint32_t w, uint32_t h);
 
 // w x h texels de 16 bits (twiddled ou linear) -> ARGB8888 linear, de cima para baixo

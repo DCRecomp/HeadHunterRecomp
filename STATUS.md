@@ -65,6 +65,17 @@ Atualizado em 2026-11-26. Este arquivo é a fonte autoritativa do checkpoint.
   dream-recomp `{0xF1FF,0xF0FD}`; v. `docs/relatorios/HH03-RELATORIO.md`
   §3.5 e `MANUAL_WINS` em `analysis/hh03/gen_decoder_table.py`).
 
+- O jogo usa YUV422 comprimido em VQ (2026-12-21, relato "Doesn't work past the first tunnel"): os cenários da mansão
+  Stern, a área logo depois do primeiro túnel, têm três texturas 512x512 com TCW `580DECC4`, `580E0DC4` e `580E2EC4`
+  (VQ, formato 3, twiddled). Nenhum decodificador do projeto lia YUV422 fora do modo linear, e o produto parava de
+  propósito no VBlank 7156 do roteiro (`render com vertices de estados que a IR nao representa`, PC=8C16C86E). O conversor
+  nativo e o de referência leem agora YUV422 linear, twiddled, VQ e com mipmap (`yuv422_layouts_are_drawn_and_converted`,
+  que falhava antes); com o mesmo roteiro, a mansão aparece e é jogável até o VBlank 9400.
+  Com o filme SCENE09_12 visto inteiro, a v0.12.1 também para e a versão corrigida segue (VBlank 20900). O log do relato 154202
+  termina na mesma parada, com o mesmo PC. A revisão do Codex
+  não rodou (sem cota até 2026-12-29). Isto corrige a afirmação
+  anterior de que o jogo não usa YUV (HH13), que vale só para o conversor YUV do TA.
+
 ## Revisão geral (2026-10-24)
 
 Ver `docs/planos/REVISAO-GERAL-2026-10-24.md`. Build Release ok e ctest
