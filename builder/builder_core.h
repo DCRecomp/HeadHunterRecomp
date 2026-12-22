@@ -54,6 +54,7 @@ struct Request {
     std::filesystem::path vswhere, vcvars;  // localizacao do compilador (vazio = automatica)
     unsigned              verifyVblanks = 120;  // boot headless na verificacao
     bool                  clean         = false;  // apaga o build incremental antes
+    bool                  verifyCdi     = false;  // exige os dois CDIs canonicos, antes de usar o cache
     // Local dos saves gravado em <instalacao>\instalacao.toml (native/platform/install_config.h).
     // Vazio: o arquivo da instalacao anterior fica como esta (arquivo do usuario, preservado).
     std::optional<bool>   portableSaves;

@@ -249,6 +249,8 @@ void Devices::drop_vk(bool lost) {
 
 bool Devices::vk_attempt(Frame& f, float sc, uint32_t w, uint32_t h, std::vector<uint32_t>& out, std::string* why) {
     if (!ensure_vk()) return false;
+    // o pedido acima do que a GPU comporta fica no limite dela (senao o alvo falha e o jogo cai no software)
+    if (sc > 1.f) sc = std::clamp(sc, 1.f, std::max(1.f, float(vk_->stats().max_internal_height) / float(h)));
     if (st.renders % 300 == 0) evict();
     std::vector<nr::TextureHandle> handles(f.textures.size());
     for (size_t i = 0; i < f.textures.size(); ++i)

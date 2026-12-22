@@ -90,6 +90,9 @@ Regra herdada: **nenhuma opção de enfeite**. O que ainda não funciona aparece
   resolução interna é outro assunto: `set_scale`, `hires_for` e `read_hires` existem em `transitional/render_devices.h`,
   mas a janela só recebe a imagem de 640x480. Sem apresentação direta (porta de `window_present.cpp`, com o `present_*` que
   o `vk_device.h` já tem) ou leitura da imagem maior, resolução e escala ficam desativadas.
+  **Feito em 2026-12-21 (antecipado, pedido de jogador):** `app/window_present.*` apresenta a imagem maior direto no Vulkan
+  e `--resolucao 480|720|960|1080|1440|2160` a escolhe na abertura; em 480 o caminho é o de antes (`SDL_Renderer`). Falta
+  aqui só a opção no menu e a segunda textura (a camada do menu) na apresentação direta.
 - **ESC.** Hoje fecha o jogo. Passa a abrir o menu, que precisa de um item "Sair do jogo".
 - **Pausa.** O `hh_host` não tem pausa exposta como o `GameHost::setPaused` do BS. Criar entre VBlanks, sem tocar no tempo
   lógico; provar que pausar e retomar não muda o estado do jogo.
