@@ -79,3 +79,17 @@ HH_TEST(hh18_swap_from_old_builder_keeps_user_files_only) {
     std::error_code ec;
     fs::remove_all(root, ec);
 }
+
+// O jogo instalado sem os filmes tem de avisar o jogador, com o que falta (antes so ia para o builder.log).
+HH_TEST(builder_warns_when_movies_are_skipped) {
+    Result r;
+    r.ok = true;
+    HH_CHECK(movies_skipped_text(r, true).empty() && movies_skipped_text(r, false).empty() && !*movies_skipped_key(r));
+    r.moviesSkipped = "nao foi possivel executar o ffprobe (instale o FFmpeg ou informe o caminho)";
+    HH_CHECK(movies_skipped_text(r, true).find("Install FFmpeg") != std::string::npos);
+    HH_CHECK(movies_skipped_text(r, false).find("Instale o FFmpeg") != std::string::npos);
+    HH_CHECK(std::string(movies_skipped_key(r)) == "msg.movies_ffmpeg");
+    r.moviesSkipped = "codificador H.264 indisponivel";
+    HH_CHECK(movies_skipped_text(r, true).find("Media Feature Pack") != std::string::npos);
+    HH_CHECK(std::string(movies_skipped_key(r)) == "msg.movies_codec");
+}

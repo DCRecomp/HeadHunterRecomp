@@ -23,7 +23,7 @@
     "program": ["hh-builder.exe"],
     "args": ["--disc", "{input:disc1}", "--disc2", "{input:disc2}", "--out", "{install}", "--name", "HeadHunter",
              "--documentos", "--progresso-launcher", "--verificar-cdis"],
-    "label": "Recompiling Head Hunter from your discs (needs Visual Studio Build Tools with C++)",
+    "label": "Recompiling Head Hunter from your discs (needs Visual Studio Build Tools with C++; movies also need FFmpeg on PATH)",
     "done": ["{install}/HeadHunter/HeadHunter.exe", "{install}/HeadHunter/data/arquivos.manifest"]
   },
   "start": {

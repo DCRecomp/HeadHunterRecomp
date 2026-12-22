@@ -57,6 +57,8 @@ const Entry kEntries[] = {
     {"msg.missing_input", L"Escolha as imagens dos dois discos e a pasta de instalação."},
     {"msg.success", L"O Head Hunter foi recompilado, testado e instalado em:\n{0}\n\nUse \"Jogar\" ou \"Abrir pasta\". O jogo contém código derivado da sua cópia: use-o só no seu computador e não o publique."},
     {"msg.previous_not_archived", L"\n\nAtenção: a versão anterior não pôde ser guardada como HeadHunter.anterior. Ela continua numa pasta ao lado da instalação; os detalhes estão em: {0}"},
+    {"msg.movies_ffmpeg", L"\n\nAtenção: o jogo foi instalado SEM os filmes porque o FFmpeg não foi encontrado. Instale o FFmpeg, deixe-o no PATH e recompile para incluí-los."},
+    {"msg.movies_codec", L"\n\nAtenção: o jogo foi instalado SEM os filmes porque o Windows não tem o codificador H.264/AAC. Instale o Media Feature Pack e recompile para incluí-los."},
     {"msg.close_running", L"A recompilação está em andamento. Cancelar e sair?"},
     {"msg.kit_missing", L"Faltam arquivos do recompilador (pasta kit). Extraia de novo a distribuição completa."},
     {"msg.existing", L"Já existe uma instalação em:\n{0}\n\nEla será atualizada. Saves, mods e outros arquivos seus são preservados, e a versão atual fica guardada em {1}.\n\nContinuar?"},
