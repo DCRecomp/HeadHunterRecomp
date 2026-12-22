@@ -68,6 +68,11 @@ Abra **`HeadHunter.exe`** na pasta de instalação. **ESC** fecha o jogo.
   [controle]
   A = "b"
   ```
+- **Resolução interna (até 4K):** abra o jogo com `HeadHunter.exe --resolucao 1080`. Aceita `480` (a original, o
+  padrão), `720`, `960`, `1080`, `1440` e `2160` (ou `4k`). A imagem continua em 4:3 (2160 desenha 2880x2160) e exige
+  placa com Vulkan. No RecompLauncher, a opção é *Internal resolution*, nas configurações do jogo.
+- **Tela cheia e V-Sync:** `--tela-cheia` abre em tela cheia e `--sem-vsync` desliga o V-Sync. Valem em qualquer resolução e
+  combinam com as outras opções (no RecompLauncher: *Window mode* e *V-Sync*).
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
 ---
@@ -88,7 +93,8 @@ O que mais ajuda agora:
 
 - **v0.11.0:** o jogo pode ficar parado na tela "INSERT DISC 2" no fim do disco 1, e o LOAD de um save do disco 2 não
   funciona. **Corrigido na v0.12.0**: use a versão mais recente.
-- Ainda não há menu de configurações (gráficos, idioma). Os controles se ajustam só pelo `controles.toml`.
+- Ainda não há menu de configurações (gráficos, idioma). A resolução interna se ajusta por `--resolucao` (ou no
+  RecompLauncher) e os controles, só pelo `controles.toml`.
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
 - Só Windows por enquanto.
 

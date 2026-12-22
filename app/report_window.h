@@ -30,9 +30,10 @@ public:
     void observe(uint64_t sample, const native::input::ControllerState& s);
 
     // Thread da janela.
-    void attach(SDL_Window* win, SDL_Renderer* ren);
+    void attach(SDL_Window* win, SDL_Renderer* ren);  // ren nulo = apresentacao direta do Vulkan
+    void detach();                                    // antes de destruir a janela no meio da sessao
     bool key(const SDL_Event& e);  // true = era o F5
-    void on_present();
+    void on_present(bool drawn);
     void end(const std::string& reason, const std::string& error);  // o jogo acabou: salva, se estava gravando
 
 private:

@@ -64,6 +64,11 @@ void ReportWindow::attach(SDL_Window* win, SDL_Renderer* ren) {
     }
 }
 
+void ReportWindow::detach() {
+    hide();
+    win_ = nullptr, ren_ = nullptr, second_ = UINT64_MAX;
+}
+
 std::string ReportWindow::about() const {
     std::ostringstream o;
     o << opt_.about << "Hora da abertura do jogo (para --rtc): " << bootRtc_ << "\n" << system_info();
@@ -73,7 +78,7 @@ std::string ReportWindow::about() const {
     if (const SDL_DisplayMode* m = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(win_)))
         o << ", monitor " << m->w << "x" << m->h << " a " << m->refresh_rate << " Hz";
     const char* r = ren_ ? SDL_GetRendererName(ren_) : nullptr;
-    o << ", apresentacao " << (r ? r : "?") << "\n";
+    o << ", apresentacao " << (r ? r : ren_ ? "?" : "Vulkan direta") << "\n";
     if (SDL_JoystickID* g = SDL_GetGamepads(&n)) {
         for (int i = 0; i < n; ++i) {
             const char* name = SDL_GetGamepadNameForID(g[i]);
@@ -122,8 +127,8 @@ bool ReportWindow::key(const SDL_Event& e) {
     return true;
 }
 
-void ReportWindow::on_present() {
-    rec_.on_present();
+void ReportWindow::on_present(bool drawn) {
+    if (drawn) rec_.on_present();
     if (rec_.active()) {
         const uint64_t ms = rec_.elapsed_ms();
         if (ms / 1000 != second_) {
@@ -137,7 +142,7 @@ void ReportWindow::on_present() {
 }
 
 void ReportWindow::end(const std::string& reason, const std::string& error) {
-    if (!win_ || !rec_.active()) return;
+    if (!rec_.active()) return;
     std::string text;
     const bool  ok = save(reason, error, text);
     hide();

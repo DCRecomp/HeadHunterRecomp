@@ -22,6 +22,10 @@ struct HostFrame {
     uint32_t              width = 0, height = 0;
     uint64_t              vblank = 0;
     uint64_t              reads  = 0;  // leituras do controle (porta 0) ate aqui
+    // resolucao interna: o slot da GPU com a imagem maior deste quadro e as linhas dele que correspondem as exibidas
+    // (0 = nao ha: escala 1, filme, tela escrita pela CPU)
+    uint64_t              hiresSeq = 0;
+    uint32_t              hiresY0 = 0, hiresRows = 0;
 };
 
 // HH08: provedor dos arquivos do jogo. Legado: gdFs recompilado sobre o GD-ROM HLE (setores de
@@ -69,6 +73,7 @@ struct HostOptions {
     VideoProvider         video = VideoProvider::Legacy;  // --video legado|nativo (HH12)
     bool                  videoAudio = false;  // audio dos filmes nativos no dispositivo (false: saida nula, headless)
     RenderProvider        render = RenderProvider::Software;  // --render software|nativo (HH13)
+    uint32_t              internalHeight = 480;  // --resolucao: altura do render 3D (so no render nativo; 480 = a do jogo)
     AudioProvider         audio  = AudioProvider::Legacy;     // --audio legado|nativo (HH14)
     SystemProvider        system = SystemProvider::Native;    // --sistema hle|nativo (HH15.3); --arquivos legado exige hle
     bool                  audioDevice = false;  // audio do jogo no dispositivo (false: so o motor, headless)

@@ -107,11 +107,9 @@ Copy-Item -LiteralPath (Join-Path $toml "LICENSE") -Destination "$stage\licencas
 Copy-Item -LiteralPath (Join-Path $repo "third_party\vulkan\LICENSE.md") -Destination "$stage\licencas\Vulkan-Headers-LICENSE.md"
 Copy-Item -LiteralPath (Join-Path $repo "third_party\vulkan\Apache-2.0.txt") -Destination "$stage\licencas\Vulkan-Headers-Apache-2.0.txt"
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "LEIA-ME-BUILDER.txt") -Destination "$stage\LEIA-ME.txt"
-# RecompLauncher (docs/DEVELOPERS.md do RecompLauncher): recomplauncher.json no topo, ao lado dos programas. A versao do
-# produto entra em prepare.version: cada Builder novo recompila o jogo (o runtime vai compilado dentro do HeadHunter.exe)
-$perfil = (Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot "recomplauncher.json")).Replace("@VERSAO@", $product)
+# RecompLauncher: o perfil vai no topo, ao lado dos programas. O launcher repete prepare a cada nova release.
+$perfil = Get-Content -Raw -Encoding utf8 -LiteralPath (Join-Path $PSScriptRoot "recomplauncher.json")
 try { $null = $perfil | ConvertFrom-Json } catch { Fail "recomplauncher.json invalido: $($_.Exception.Message)" }
-if ($perfil -match '@[A-Z]+@') { Fail "recomplauncher.json com marcador nao substituido: $($Matches[0])" }
 [IO.File]::WriteAllText("$stage\recomplauncher.json", $perfil, (New-Object Text.UTF8Encoding $false))
 
 # dependencias dos executaveis
