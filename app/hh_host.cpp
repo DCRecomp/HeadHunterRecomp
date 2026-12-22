@@ -133,6 +133,8 @@ void onService(Sh4Context*) {
     if (g_opt->stop && g_opt->stop->load()) throw StopRequest{};
 }
 
+const native::audio::IAudioOutput* g_audioOut = nullptr;  // saida do audio do jogo (host_diagnostics)
+
 Sh4Context* g_ctx = nullptr;  // HH14: o contexto do jogo para o audio nativo no VBlank
 
 void onVblank(void*) {
@@ -227,6 +229,35 @@ void onVblank(void*) {
 }
 
 } // namespace
+
+void host_diagnostics(HostDiagnostics& d, bool summaries) {
+    namespace rc = transitional::render_capture;
+    const rc::Stats& r = rc::renderer_stats();
+    d.padReads = transitional::pad::installed() ? transitional::pad::reads() : g_frame.reads;
+    d.renders = r.renders, d.draws = r.draws, d.vkFailures = r.vk_failures, d.gpuMsTotal = r.vk_gpu_ms_total;
+    d.vkDevice    = r.vk_device;
+    d.renderError = !r.vk_error.empty() ? r.vk_error : !r.soft_error.empty() ? r.soft_error : r.first_error;
+    if (g_audioOut) {
+        const auto a       = g_audioOut->stats();
+        d.audioQueued      = g_audioOut->queued_frames();
+        d.audioUnderruns   = a.underruns, d.audioDropped = a.dropped, d.audioReopens = a.reopens;
+        d.audioWriteErrors = a.writeErrors, d.audioLost = a.lost;
+    }
+    if (transitional::video::installed()) {
+        const auto v = transitional::video::stats();
+        d.movieOpens = v.opens, d.movieAbsent = v.absent, d.movieErrors = v.decodeErrors;
+        d.movieFrames = v.framesShown, d.movieSkipped = v.framesSkipped, d.movie = v.last;
+    }
+    d.disc        = transitional::gdfs::current_disc();
+    d.filesOpened = transitional::gdfs::stats().opens;
+    d.recentFiles = transitional::gdfs::recent_files();
+    d.summaries.clear();
+    if (!summaries) return;
+    if (transitional::audio::installed()) d.summaries += transitional::audio::summary();
+    if (transitional::video::installed()) d.summaries += transitional::video::summary();
+    if (transitional::kamui::installed()) d.summaries += transitional::kamui::summary();
+    d.summaries += rc::renderer_summary();
+}
 
 HostResult host_run(const HostOptions& opt) {
     HostResult res;
@@ -331,7 +362,8 @@ HostResult host_run(const HostOptions& opt) {
         if (opt.audio == AudioProvider::Native) {
             transitional::audio::Options ao;
             if (opt.audioDevice) audioOut = native::audio::make_xaudio2_output(200, true);
-            ao.output = audioOut.get();
+            ao.output  = audioOut.get();
+            g_audioOut = audioOut.get();
             if (const char* w = std::getenv("HH_AUDIO_WAV"); w && *w) ao.wavPath = w;
             if (const char* r = std::getenv("HH_AUDIO_LEITURAS"); r && *r) ao.readsPath = r;
             transitional::audio::install(boundaries, ao);
@@ -421,6 +453,7 @@ HostResult host_run(const HostOptions& opt) {
         res.error = e.what();
     }
     video_bus_set_vblank_hook(nullptr, nullptr);
+    g_audioOut = nullptr;
     sh4_set_service_hook(nullptr);
     sh4_set_session_context(nullptr);
     sh4_set_trace(nullptr);

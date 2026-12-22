@@ -866,6 +866,22 @@ dos dois lados ficam, e a apresentação direta do Vulkan também obedece a `--t
 software sem V-Sync, todas com saída 0. O merge juntou duas cópias de `test_opcoes_da_interface_sao_aceitas_pelo_jogo` em
 `tests/dist/test_recomplauncher.py`; ficou uma, com a mesma verificação.
 
+## Gravação de diagnóstico com F5 (2026-12-21, pedido do mantenedor)
+
+F5 começa e F5 termina; o jogo salva `HeadHunter-report-<data>-<hora>.zip` em `Documentos\DC-Recomp\Head Hunter\reports`
+(modo portátil: `reports` ao lado do executável; `--relatorios-pasta` muda o lugar). Parada com erro ou janela fechada também
+salvam. Código em `app/bug_report.*` (sem SDL) e `app/report_window.*`; conteúdo e privacidade no README. A parada do render
+agora escreve no log o PCW/TSP/TCW do primeiro desenho sem suporte. O F5 não chega ao jogo e a gravação só observa.
+
+| Comando | Resultado |
+|---|---|
+| `hh_bug_report_tests` | 4/4 (zip válido, usuário fora dos caminhos, 10 s de antes, parada, falha explícita) |
+| Janela real, F5 aos 9 s e de novo 5 s depois | aviso na tela, zip íntegro com 5 arquivos, saída 0; também com o aviso em inglês e a pasta padrão |
+| Janela real, roteiro que para depois do primeiro túnel (sem a correção YUV422) | o relatório saiu sozinho no VBlank 7156 com `PC=8C16C86E` e `TCW 580DECC4 (formato 3, VQ)` |
+| `ctest -LE "gpu|campanha"` (Ninja) | só os dois `hh15_produto_papeis*` do mapa `.cpp.obj`; pelo Visual Studio, 23/23 |
+
+Limite: uma queda do processo (violação de acesso) não gera relatório. A revisão do Codex não rodou (sem cota até 2026-12-29).
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o

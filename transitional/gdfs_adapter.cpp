@@ -53,6 +53,7 @@ struct State {
     std::string       dir;        // diretorio corrente (nome logico, "" = raiz)
     std::map<uint32_t, std::string> dirrecs;  // dirrec do guest (gdFsLoadDir) -> diretorio logico
     Stats             stats;
+    std::vector<std::string> recent;  // recent_files()
     // Pedido assincrono (gdFsReqRd32): os dados vao para o buffer na propria chamada, como no
     // GD-ROM HLE do legado (transferencia imediata; o P1 mostra os blocos entregues mesmo quando o
     // jogo cancela). O estado fica "ocupado" (2, 0 bytes) ate o jogo observar (GetStat,
@@ -204,12 +205,15 @@ void fOpen(Sh4Context* c) {
         return call.ret(0);
     }
     g.sizeSct        = int32_t((g.sizeBytes + kSector - 1) / kSector);
-    const uint32_t t = s.table.insert(std::move(g));
+    const std::string opened = g.logical;
+    const uint32_t    t      = s.table.insert(std::move(g));
     if (!t) {
         s.fs->close(h.value());
         return call.ret(0);
     }
     ++s.stats.opens;
+    if (s.recent.size() >= 16) s.recent.erase(s.recent.begin());
+    s.recent.push_back(opened);
     call.ret(kTokenTag | t);
 }
 
@@ -584,6 +588,8 @@ void check_sizes(const nf::DataFileSystem& fs) {
 }
 
 Stats stats() { return st().stats; }
+
+std::vector<std::string> recent_files() { return st().recent; }
 
 int current_disc() { return st().fs ? st().lastDisc : 0; }
 

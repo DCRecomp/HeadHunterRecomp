@@ -29,6 +29,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace hh::transitional::gdfs {
 
@@ -77,6 +78,8 @@ struct Stats {
     uint64_t endOfDiscContinues = 0;  // fim do disco 1 seguido no disco 2 sem a tela INSERT DISC 2 (HH16.P1)
 };
 Stats stats();
+// Diagnostico: os nomes logicos dos ultimos arquivos abertos (ate 16), do mais antigo ao mais novo.
+std::vector<std::string> recent_files();
 
 // Disco que o jogo ve agora (1 ou 2); 0 sem install(). Com os dois discos na arvore, segue a
 // variavel do jogo; com um disco so, e esse disco.

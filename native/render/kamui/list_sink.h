@@ -40,6 +40,8 @@ struct ListFrame {
     // vertices de estado sem suporte (textura que o decodificador nao le, dois volumes), que a IR nao representa: os
     // parametros omitidos do decodificador do legado (skipped_params)
     uint32_t unsupported = 0;
+    // o estado do primeiro deles (diagnostico: a mensagem da parada diz qual textura falta)
+    uint32_t unsupported_pcw = 0, unsupported_tsp = 0, unsupported_tcw = 0;
 };
 
 // Evento de um bloco: fim de uma lista (o numero dela) ou um parametro com tipo invalido.

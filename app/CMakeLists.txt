@@ -1,6 +1,10 @@
 # Host e executaveis do jogo.
 # C++ gerado pelo hh-recomp (privado, -DHH_GENERATED_DIR=<pasta>): compilado uma vez numa
 # biblioteca e ligado pelas ferramentas de desenvolvimento e pelo Preview (fase hibrida).
+# Relatorio de diagnostico do jogador (F5): sem SDL nem codigo gerado, para o teste compilar sem os dados do jogo.
+add_library(hh_bug_report STATIC bug_report.cpp)
+target_include_directories(hh_bug_report PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
 if(HH_GENERATED_DIR)
   file(GLOB hh_generated_srcs CONFIGURE_DEPENDS "${HH_GENERATED_DIR}/*.cpp")
   add_library(hh_generated STATIC ${hh_generated_srcs})
@@ -54,13 +58,13 @@ if(HH_GENERATED_DIR)
     # dmac_ausente) e o banco de status de interrupcao nativo no lugar do controlador anterior (event_bus). HH15.7d4c: o
     # dos modelos graficos (pvr_ausente: so o SPG) e o da captura da IR (render_capture_ausente; o produto desenha pelo
     # renderizador de transitional/render_devices).
-    add_executable(HeadHunter WIN32 hh_window.cpp window_present.cpp ${CMAKE_SOURCE_DIR}/runtime/debug/validacao_stubs.cpp
+    add_executable(HeadHunter WIN32 hh_window.cpp report_window.cpp window_present.cpp ${CMAKE_SOURCE_DIR}/runtime/debug/validacao_stubs.cpp
                    ${CMAKE_SOURCE_DIR}/runtime/system/hle_ausente.cpp ${CMAKE_SOURCE_DIR}/runtime/system/maple_ausente.cpp
                    ${CMAKE_SOURCE_DIR}/runtime/system/aica_ausente.cpp ${CMAKE_SOURCE_DIR}/runtime/system/sb_ausente.cpp
                    ${CMAKE_SOURCE_DIR}/runtime/system/dmac_ausente.cpp ${CMAKE_SOURCE_DIR}/runtime/system/event_bus.cpp
                    ${CMAKE_SOURCE_DIR}/runtime/system/pvr_ausente.cpp
                    ${CMAKE_SOURCE_DIR}/transitional/render_capture_ausente.cpp)
-    target_link_libraries(HeadHunter PRIVATE hh_host hh_native_install SDL3::SDL3-static shell32 ole32)  # shell32/ole32: pasta Documentos (saves)
+    target_link_libraries(HeadHunter PRIVATE hh_host hh_bug_report hh_native_install SDL3::SDL3-static shell32 ole32)  # shell32/ole32: pasta Documentos (saves)
     # so os cabecalhos do Vulkan (superficie da janela); a biblioteca e aberta em execucao
     target_include_directories(HeadHunter PRIVATE ${CMAKE_SOURCE_DIR}/third_party/vulkan)
     hh_icone(HeadHunter)

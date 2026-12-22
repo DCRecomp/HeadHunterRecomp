@@ -289,9 +289,14 @@ void renderList(Sh4Context* c) {
     if (textured) noteOnce(backgroundSeen, "fundo com textura");
     nk::ListFrame lf;
     s.list.build(fp, s.fs.texture_stride(), lf);
-    if (lf.unsupported)
+    if (lf.unsupported) {
+        std::fprintf(stderr, "[kamui] render sem suporte: %ux%u, %u vertices, PCW %08X TSP %08X TCW %08X (formato %u%s%s%s)\n", w, h,
+                     lf.unsupported, lf.unsupported_pcw, lf.unsupported_tsp, lf.unsupported_tcw, (lf.unsupported_tcw >> 27) & 7,
+                     lf.unsupported_tcw >> 31 ? ", mipmap" : "", (lf.unsupported_tcw >> 30) & 1 ? ", VQ" : "",
+                     (lf.unsupported_pcw >> 6) & 1 ? ", dois volumes" : "");
         sh4_fatal(c, "render com vertices de estados que a IR nao representa (textura que o decodificador nao le ou dois volumes)",
                   c->pc, lf.unsupported);
+    }
     std::vector<uint32_t> image(size_t(w) * h, fp.clear_color);
     if (!render_capture::draw_list(lf, w, h, image))
         sh4_fatal(c, "render que o renderizador da IR nao desenhou (motivo no resumo [render-soft])", c->pc, 0);
