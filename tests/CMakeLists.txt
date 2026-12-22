@@ -291,6 +291,14 @@ if(HH_GENERATED_DIR)
   set_tests_properties(hh08_discos PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1800)
 endif()
 
+# A ultima mensagem (motivo da PARADA) chega sempre a saida, mesmo com as DLLs de video e audio carregadas.
+if(TARGET hh-run AND Python3_Interpreter_FOUND)
+  add_test(NAME hh_saida_final
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/diff/hh_saida_final.py
+            $<TARGET_FILE:hh-run> $<$<TARGET_EXISTS:HeadHunter>:$<TARGET_FILE:HeadHunter>>)
+  set_tests_properties(hh_saida_final PROPERTIES TIMEOUT 600)
+endif()
+
 # HH08 (revisao Codex): instalacao sem o marcador do Builder e recusada e fica intacta.
 if(TARGET hh-builder)
   add_test(NAME hh08_builder_sem_marcador

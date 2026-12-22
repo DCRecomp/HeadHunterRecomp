@@ -17,6 +17,7 @@
 #include "platform/input.h"
 #include "render_devices.h"
 #include "resolucao.h"
+#include "saida.h"
 
 #include <iterator>
 #include <memory>
@@ -71,6 +72,7 @@ int usage() {
 } // namespace
 
 int main(int argc, char** argv) {
+    const hh::StdoutFlush flushOnExit;  // a ultima mensagem nao se perde no fim do processo
     hh::HostOptions opt;
     opt.vblankLimit = 600;
     fs::path capture;

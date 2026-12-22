@@ -57,6 +57,7 @@
 #include "platform/install_config.h"
 #include "platform/saves.h"
 #include "resolucao.h"
+#include "saida.h"
 #include "window_present.h"
 #include "hh_verified_files.h"
 #include "report_window.h"
@@ -207,6 +208,7 @@ ni::ActionMap loadActionMap() {
 #endif
 
 int main(int argc, char** argv) {
+    const hh::StdoutFlush flushOnExit;  // a ultima mensagem nao se perde no fim do processo
     // HH15.3-HH15.6 (revisao Codex): os provedores legados de arquivos, controles, saves, filmes e audio dependem do
     // hardware simulado (drive, Maple com controle, VMU, decodificador 4X sobre a AICA, AICA), que nao existe no produto
     // (so no hh-run). A recusa vem antes de tudo, para valer em todos os modos (jogo, --verify-data, saves).
