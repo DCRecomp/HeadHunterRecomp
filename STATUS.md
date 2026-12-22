@@ -906,7 +906,8 @@ passa com a correção. A revisão do Codex não rodou (sem cota até 2026-12-29
 
 ## Menu de opções dentro do jogo (2026-12-22, pedido de jogador)
 
-Antecipa parte da HH19 (`docs/planos/HH19-PLANO.md`, §5); aceitar o PR é a decisão de antecipar. ESC, F10 ou o botão Back do
+Antecipa parte da HH19 (`docs/planos/HH19-PLANO.md`, §5). O mantenedor decidiu em 2026-12-22, sobre o PR #7: "Pode antecipar". Vale só para
+este menu; o resto da HH19 (widescreen, edição Remastered etc.) continua sem autorização. ESC, F10 ou o botão Back do
 controle abrem um painel por cima do jogo, que fica em pausa entre dois VBlanks: modo de tela, V-Sync, resolução interna (vale ao
 reabrir), teclas, botões do controle e sair para a área de trabalho, com confirmação. O ESC deixa de fechar o jogo na hora. As
 escolhas ficam em `graficos.toml` e `controles.toml`; a linha de comando continua mandando e não é gravada. No RecompLauncher as três
@@ -926,6 +927,11 @@ FPS (a cadência é fixa em 59,94 VBlanks/s), tela cheia exclusiva, resolução 
 
 Limites: controle físico não testado (só eventos sintéticos), som durante a pausa conferido só por leitura, tudo numa RTX 5080. A
 revisão do Codex não rodou (sem cota até 2026-12-29).
+
+## Versão 0.14.0 (2026-12-22, pedido do mantenedor)
+
+Publica o menu de opções do PR #7, já no `main` (`04271c3`). Este passo muda só `VERSION`, o README, o registro da decisão no plano da
+HH19 e este texto. A tag sai do merge deste PR; as conferências do pacote e o SHA-256 ficam na página da release.
 
 ## Decisões pendentes
 
