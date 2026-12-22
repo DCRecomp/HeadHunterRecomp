@@ -249,6 +249,7 @@ int main(int argc, char** argv) {
     std::string     logPath;
     uint64_t        hashEvery = 0;
     bool            headless  = false;
+    bool            fullscreen = false, vsync = true;
     bool            savesPortable = false, renderSet = false;
     bool            timeSet = false;
     fs::path        vmsExport, vmsImport;
@@ -270,6 +271,8 @@ int main(int argc, char** argv) {
         else if (a == "--log" && i + 1 < argc) logPath = argv[++i];
         else if (a == "--hash-every" && i + 1 < argc) hashEvery = std::strtoull(argv[++i], nullptr, 10);
         else if (a == "--headless") headless = true;
+        else if (a == "--tela-cheia") fullscreen = true;
+        else if (a == "--sem-vsync") vsync = false;
         else if (a == "--arquivos" && i + 1 < argc &&
                  (std::string(argv[i + 1]) == "legado" || std::string(argv[i + 1]) == "nativo"))
             opt.files = std::string(argv[++i]) == "nativo" ? hh::FileProvider::Native : hh::FileProvider::Legacy;
@@ -313,7 +316,7 @@ int main(int argc, char** argv) {
                                  "[--log <arquivo> --hash-every K] [--headless] [--arquivos legado|nativo] "
                                  "[--tempo legado|nativo|experimental] [--controles legado|nativo] [--saves legado|nativo] "
                                  "[--saves-pasta <pasta> | --saves-portatil] [--video legado|nativo] [--audio legado|nativo] [--render software|nativo] "
-                                 "[--resolucao 480|720|960|1080|1440|2160] "
+                                 "[--resolucao 480|720|960|1080|1440|2160] [--tela-cheia] [--sem-vsync] "
                                  "[--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
                                  "[--estado <arquivo> [--estado-cada K]]\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-exportar <pasta>\n"
@@ -584,20 +587,21 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
             return 1;
         }
+        const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
         SDL_Window*   win = nullptr;
         SDL_Renderer* ren = nullptr;
         auto          openSdl = [&] {  // a apresentacao de sempre: a imagem de 640x480 pelo SDL_Renderer
-            win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, SDL_WINDOW_RESIZABLE);
+            win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, windowFlags);
             ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
             if (!ren || !SDL_SetRenderLogicalPresentation(ren, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX)) return false;
-            SDL_SetRenderVSync(ren, 1);  // sem vsync o quadro ainda aparece; nao e erro
+            SDL_SetRenderVSync(ren, vsync ? 1 : 0);  // sem vsync o quadro ainda aparece; nao e erro
             return true;
         };
         std::unique_ptr<hh::VulkanPresenter> direct;  // --resolucao acima de 480
         if (opt.internalHeight != 480) {
             std::string why;
             if (hh::vulkan_presenter_prepare(&why)) {
-                win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, SDL_WINDOW_RESIZABLE | SDL_WINDOW_VULKAN);
+                win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, windowFlags | SDL_WINDOW_VULKAN);
                 if (win) direct = hh::make_vulkan_presenter(win, &why);
                 else why = SDL_GetError();
             }
@@ -624,6 +628,7 @@ int main(int argc, char** argv) {
         uint32_t     tw = 0, th = 0;
         uint64_t     shown   = 0;
         bool         running = true;
+        bool         redraw  = true;
         while (running) {
             SDL_Event e;
             while (SDL_PollEvent(&e)) {
@@ -637,6 +642,8 @@ int main(int argc, char** argv) {
                 } else if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
                     if (input) input->release_keyboard();
                     else if (keys) keys->releaseAll();
+                } else if (e.type == SDL_EVENT_WINDOW_EXPOSED || e.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED) {
+                    redraw = true;
                 } else if (input) {
                     gamepadEvent(*input, e);
                 }
@@ -646,20 +653,21 @@ int main(int argc, char** argv) {
                 std::lock_guard lk(shared.mu);
                 if (shared.seq != shown && shared.frame.width && shared.frame.height) {
                     std::swap(frame, shared.frame);  // a thread do jogo escreve o quadro inteiro de novo
-                    shown = shared.seq, fresh = true;
+                    shown = shared.seq, fresh = redraw = true;
                 }
             }
-            if (direct) {
-                if (direct->present(frame, shown, true)) failures = 0;
+            if (!vsync && !redraw) SDL_Delay(1);  // sem V-Sync so apresenta quadro novo ou janela mudada
+            else if (direct) {
+                if (direct->present(frame, shown, vsync)) failures = 0, redraw = false;
                 else if (++failures >= 30) {  // nao voltou: a apresentacao SDL ate o fim da sessao
                     std::fprintf(stderr, "[apresentacao] Vulkan direta falhou: apresentacao SDL em 640x480\n");
                     direct.reset();
                     SDL_DestroyWindow(win);
                     if (!openSdl()) presentError = std::string("janela: ") + SDL_GetError();
-                    fresh = frame.width && frame.height;
+                    fresh = frame.width && frame.height, redraw = true;
                 } else SDL_Delay(10);
             }
-            if (!direct && presentError.empty()) {
+            if (!direct && presentError.empty() && (vsync || redraw)) {
                 if (fresh) {
                     if (!tex || tw != frame.width || th != frame.height) {
                         if (tex) SDL_DestroyTexture(tex);
@@ -674,6 +682,7 @@ int main(int argc, char** argv) {
                 if (!SDL_RenderClear(ren) || (tex && !SDL_RenderTexture(ren, tex, nullptr, nullptr)) ||
                     !SDL_RenderPresent(ren))
                     presentError = std::string("apresentacao: ") + SDL_GetError();
+                redraw = false;
             }
             if (!presentError.empty() || finished.load()) running = false;
         }

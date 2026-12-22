@@ -71,6 +71,8 @@ Abra **`HeadHunter.exe`** na pasta de instalação. **ESC** fecha o jogo.
 - **Resolução interna (até 4K):** abra o jogo com `HeadHunter.exe --resolucao 1080`. Aceita `480` (a original, o
   padrão), `720`, `960`, `1080`, `1440` e `2160` (ou `4k`). A imagem continua em 4:3 (2160 desenha 2880x2160) e exige
   placa com Vulkan. No RecompLauncher, a opção é *Internal resolution*, nas configurações do jogo.
+- **Tela cheia e V-Sync:** `--tela-cheia` abre em tela cheia e `--sem-vsync` desliga o V-Sync. Valem em qualquer resolução e
+  combinam com as outras opções (no RecompLauncher: *Window mode* e *V-Sync*).
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
 ---

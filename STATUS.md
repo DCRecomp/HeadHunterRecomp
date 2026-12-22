@@ -848,6 +848,13 @@ oferece as mesmas alturas menos 720. Não muda o padrão (480) nem a lógica do 
 Não verificado: AMD e Intel, troca de monitor com escalas diferentes e o RecompLauncher de verdade.
 A revisão do Codex não rodou (sem cota até 2026-12-29); a revisão própria achou o defeito da janela minimizada.
 
+**v0.12.1 trazida para este branch (2026-12-21).** A tag (`31155b4`, publicada) estava fora do `main`: tela cheia, V-Sync,
+renderizador no RecompLauncher e a conferência do SHA-256 dos CDIs (`--verificar-cdis`). Merge da tag, sem rebase; as opções
+dos dois lados ficam, e a apresentação direta do Vulkan também obedece a `--tela-cheia` e `--sem-vsync`. Conferido na janela real
+(RTX 5080): 2160 em tela cheia sem V-Sync (563 quadros, 0 falhas), 2160 em janela, 480 sem V-Sync, 480 em tela cheia e
+software sem V-Sync, todas com saída 0. O merge juntou duas cópias de `test_opcoes_da_interface_sao_aceitas_pelo_jogo` em
+`tests/dist/test_recomplauncher.py`; ficou uma, com a mesma verificação.
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o
