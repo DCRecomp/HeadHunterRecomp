@@ -3,6 +3,7 @@
 // Recompiled contributors; ver third_party/licenses/recomp-BStinger-LICENSE.txt).
 // Mapa de acoes e arquivo de configuracao dos controles (N3-1).
 #include "platform/input.h"
+#include "platform/toml_edit.h"
 
 #include <toml++/toml.hpp>
 
@@ -58,7 +59,7 @@ std::string lower(std::string_view s) {
     return out;
 }
 
-// ESC fica fora: fecha a janela (HeadHunter.exe) e nunca chega ao InputSystem (revisao Codex HH10)
+// ESC fica fora: abre o menu do jogo (HeadHunter.exe) e nunca chega ao InputSystem (revisao Codex HH10)
 bool validKey(const std::string& k) {
     if (k.size() == 1 && std::isalnum(static_cast<unsigned char>(k[0]))) return true;
     static const std::set<std::string> named = {"ENTER", "SPACE", "TAB", "BACKSPACE", "SHIFT", "CTRL",
@@ -257,6 +258,91 @@ const Profile* ActionMap::profile_for(std::string_view guid) const {
     for (const Profile& p : profiles)
         if (p.guid == g) return &p;
     return nullptr;
+}
+
+bool ActionMap::valid_key(const std::string& key) { return validKey(key); }
+
+const std::vector<std::string>& ActionMap::menu_actions(bool gamepad) {
+    static const auto names = [](const char* (*t)[2], size_t n) {
+        std::vector<std::string> v;
+        for (size_t i = 0; i < n; ++i)
+            if (findAction(t[i][0], false)) v.push_back(t[i][0]);  // sem os eixos inteiros do controle
+        return v;
+    };
+    static const std::vector<std::string> keys = names(kDefaultKeyboard, std::size(kDefaultKeyboard)),
+                                          pad  = names(kDefaultGamepad, std::size(kDefaultGamepad));
+    return gamepad ? pad : keys;
+}
+
+std::vector<std::string> ActionMap::controls_of(const std::string& action, bool pad, std::string_view guid) const {
+    std::vector<std::string> v;
+    const ActionDef*         def  = findAction(action, pad);
+    const Profile*           prof = pad ? profile_for(guid) : nullptr;
+    if (!def) return v;
+    for (const Binding& b : prof ? prof->gamepad : pad ? gamepad : keyboard)
+        if (b.target == def->target) v.push_back(b.control);
+    return v;
+}
+
+namespace {
+
+// a secao do controles.toml que manda no teclado ou no controle `guid`
+std::vector<std::string> section_for(const ActionMap& m, bool pad, std::string_view guid) {
+    if (!pad) return {"teclado"};
+    if (const Profile* p = m.profile_for(guid)) return {"perfis", p->guid};
+    return {"controle"};
+}
+
+std::string toml_list(const std::vector<std::string>& v) {
+    std::string s;
+    for (const std::string& c : v) s += (s.empty() ? "\"" : ", \"") + c + "\"";
+    return v.size() == 1 ? s : "[" + s + "]";
+}
+
+} // namespace
+
+bool ActionMap::rebind(std::string& text, const std::string& action, const std::string& control, bool pad,
+                       std::string_view guid, std::string* error) {
+    const auto before = parse(text, error);
+    if (!before) return false;
+    const ActionMap& m    = before.value();
+    const auto       old  = m.controls_of(action, pad, guid);
+    const auto       sec  = section_for(m, pad, guid);
+    std::string      out  = text;
+    if (!findAction(action, false)) return fail(error, "acao desconhecida: " + action);
+    for (const auto& a : kActions) {  // quem usava o controle fica com o antigo desta acao
+        if (action == a.name) continue;
+        auto list = m.controls_of(a.name, pad, guid);
+        if (std::find(list.begin(), list.end(), control) == list.end()) continue;
+        std::erase(list, control);
+        // um gatilho (eixo) so aciona LT e RT: nesse caso a outra acao fica sem controle
+        const bool axisToButton = pad && !old.empty() && isGamepadAxis(old[0]) && a.target.kind == Target::Kind::Button;
+        if (list.empty() && !old.empty() && old[0] != control && !axisToButton) list.push_back(old[0]);
+        if (!toml_edit::set_value(out, sec, a.name, toml_list(list), error)) return false;
+    }
+    if (!toml_edit::set_value(out, sec, action, toml_list({control}), error)) return false;
+    const auto after = parse(out, error);  // recusa um nome de tecla ou botao invalido
+    if (!after) return false;
+    if (after.value().controls_of(action, pad, guid) != std::vector<std::string>{control})
+        return fail(error, "a troca nao valeu para " + action);
+    text = std::move(out);
+    return true;
+}
+
+bool ActionMap::restore_defaults(std::string& text, bool pad, std::string_view guid, std::string* error) {
+    const auto before = parse(text, error);
+    if (!before) return false;
+    const auto      sec = section_for(before.value(), pad, guid);
+    const ActionMap d   = defaults();
+    std::string     out = text;
+    for (const auto& a : kActions) {  // inclui C, Z e D: um controle do padrao nao pode ficar com duas acoes
+        const auto want = d.controls_of(a.name, pad);
+        if (before.value().controls_of(a.name, pad, guid) == want) continue;
+        if (!toml_edit::set_value(out, sec, a.name, toml_list(want), error)) return false;
+    }
+    if (!parse(out, error)) return false;
+    text = std::move(out);
+    return true;
 }
 
 Result<void> ActionMap::set_keyboard_legacy(std::string_view text, std::string* error) {

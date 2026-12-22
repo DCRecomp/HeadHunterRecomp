@@ -904,6 +904,29 @@ Correção: `app/saida.h` descarrega a saída no fim do `main` do `hh-run` e do 
 mensagem. Teste novo `hh_saida_final` (150 execuções de cada programa): reprova os executáveis anteriores (50 e 1 sem a mensagem) e
 passa com a correção. A revisão do Codex não rodou (sem cota até 2026-12-29).
 
+## Menu de opções dentro do jogo (2026-12-22, pedido de jogador)
+
+Antecipa parte da HH19 (`docs/planos/HH19-PLANO.md`, §5); aceitar o PR é a decisão de antecipar. ESC, F10 ou o botão Back do
+controle abrem um painel por cima do jogo, que fica em pausa entre dois VBlanks: modo de tela, V-Sync, resolução interna (vale ao
+reabrir), teclas, botões do controle e sair para a área de trabalho, com confirmação. O ESC deixa de fechar o jogo na hora. As
+escolhas ficam em `graficos.toml` e `controles.toml`; a linha de comando continua mandando e não é gravada. No RecompLauncher as três
+opções de vídeo passam a gravar o mesmo arquivo, então a escolha feita antes no launcher volta ao padrão uma vez.
+
+| Verificação | Resultado |
+|---|---|
+| `hh_menu_tests`, `hh_menu_window_tests`, `hh10_input_tests`, `hh18_builder_tests`, `hh18_recomplauncher` | passam; o manifesto do launcher tem 0 erros no esquema oficial |
+| Mesma gravação de entrada com e sem 4 pausas pelo menu | 87 estados e 42 quadros comparados, 0 diferentes |
+| Janela real, em 640x480 (SDL) e 960x720 (Vulkan) | abre, tela cheia e volta, V-Sync, troca de tecla gravada, janela redimensionada, F5 com o menu aberto, escolhas mantidas ao reabrir, saída 0 |
+| Mouse na janela real | passar por cima seleciona e o clique troca o V-Sync, abre e fecha a página do teclado |
+| Painel ao voltar da página do teclado (janela em y=5, tela de 1080) | ficava em y=155 em vez de 240, porque a SDL prendia a posição pelo tamanho antigo; corrigido, 240 |
+
+Fora, com motivo: proporção (o jogo é 4:3; depende do estudo de HUD da HH19), sensibilidade do mouse (o jogo não usa mouse), limite de
+FPS (a cadência é fixa em 59,94 VBlanks/s), tela cheia exclusiva, resolução interna sem reabrir e eixos do analógico (continuam em
+`controles.toml`).
+
+Limites: controle físico não testado (só eventos sintéticos), som durante a pausa conferido só por leitura, tudo numa RTX 5080. A
+revisão do Codex não rodou (sem cota até 2026-12-29).
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o

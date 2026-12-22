@@ -29,30 +29,36 @@
   "start": {
     "program": ["HeadHunter/HeadHunter.exe"]
   },
+  "config": [
+    { "id": "video", "format": "toml", "file": [{ "path": "{install}/HeadHunter/graficos.toml" }] }
+  ],
   "settings": [
     {
       "id": "internal-resolution",
       "label": "Internal resolution",
-      "help": "Renders the 3D scene with more detail. Needs Vulkan; menus and movies keep their original detail.",
+      "help": "Renders the 3D scene with more detail. Needs Vulkan; menus and movies keep their original detail. Also in the game's menu (F10).",
       "group": "Graphics",
-      "in": "args",
+      "in": "video",
       "choices": [
-        { "label": "Original (640x480)", "args": [] },
-        { "label": "1280x960", "args": ["--resolucao", "960"] },
-        { "label": "1440x1080", "args": ["--resolucao", "1080"] },
-        { "label": "1920x1440", "args": ["--resolucao", "1440"] },
-        { "label": "2880x2160 (4K)", "args": ["--resolucao", "2160"] }
-      ]
+        { "label": "Original (640x480)", "set": { "resolucao": "480" } },
+        { "label": "960x720", "set": { "resolucao": "720" } },
+        { "label": "1280x960", "set": { "resolucao": "960" } },
+        { "label": "1440x1080", "set": { "resolucao": "1080" } },
+        { "label": "1920x1440", "set": { "resolucao": "1440" } },
+        { "label": "2880x2160 (4K)", "set": { "resolucao": "2160" } }
+      ],
+      "defaults": { "resolucao": "480" }
     },
     {
       "id": "window-mode",
       "label": "Window mode",
       "group": "Graphics",
-      "in": "args",
+      "in": "video",
       "choices": [
-        { "label": "Windowed", "args": [] },
-        { "label": "Fullscreen", "args": ["--tela-cheia"] }
-      ]
+        { "label": "Windowed", "set": { "tela_cheia": "false" } },
+        { "label": "Fullscreen", "set": { "tela_cheia": "true" } }
+      ],
+      "defaults": { "tela_cheia": "false" }
     },
     {
       "id": "renderer",
@@ -69,11 +75,12 @@
       "id": "vsync",
       "label": "V-Sync",
       "group": "Graphics",
-      "in": "args",
+      "in": "video",
       "choices": [
-        { "label": "On", "args": [] },
-        { "label": "Off", "args": ["--sem-vsync"] }
-      ]
+        { "label": "On", "set": { "vsync": "true" } },
+        { "label": "Off", "set": { "vsync": "false" } }
+      ],
+      "defaults": { "vsync": "true" }
     }
   ],
   "saves": ["{documents}/DC-Recomp/Head Hunter/saves"],

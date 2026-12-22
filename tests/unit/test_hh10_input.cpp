@@ -438,6 +438,36 @@ HH_TEST(input_native_xinput_fallback) {
     HH_CHECK(g.latch({}).buttons == 0 && g.latch({}).connected);
 }
 
+// Menu do jogo: o botao que fechou o menu so volta a valer no proximo aperto; o mapa troca com o jogo aberto.
+HH_TEST(input_native_menu_release_and_live_map) {
+    ni::InputSystem::XInputPad slot;
+    ni::InputSystem            x;
+    x.enable_xinput([&](int i, ni::InputSystem::XInputPad& out) { return i == 0 ? (out = slot, true) : false; });
+    slot.buttons = 0x1000;  // A
+    HH_CHECK(x.latch({}).buttons == ni::A);
+    x.release_gamepad_buttons();
+    HH_CHECK(x.latch({}).buttons == 0 && x.latch({}).buttons == 0);  // continua apertado
+    slot.buttons = 0x1000 | 0x0010;                                  // START e um aperto novo
+    HH_CHECK(x.latch({}).buttons == ni::Start);
+    slot.buttons = 0;
+    HH_CHECK(x.latch({}).buttons == 0);
+    slot.buttons = 0x1000;
+    HH_CHECK(x.latch({}).buttons == ni::A);
+
+    ni::InputSystem s;
+    s.gamepad_added(1, "pad", "abc");
+    s.gamepad_button(1, "a", true);
+    HH_CHECK(s.latch({}).buttons == ni::A && s.active_gamepad_guid() == "abc");
+    s.release_gamepad_buttons();
+    HH_CHECK(s.latch({}).buttons == 0);
+    s.key("T", true);
+    std::string err;
+    auto        m = ni::ActionMap::parse("[teclado]\nB = \"T\"\n", &err);
+    HH_CHECK(m);
+    s.set_map(m.value());
+    HH_CHECK(s.latch({}).buttons == ni::B);
+}
+
 // Fonte de teste exclusiva e a ponte: o Maple le a amostra do InputSystem pela fonte do runtime,
 // com o numero da leitura; roteiro -> estado logico -> estado do Maple sem perda.
 HH_TEST(input_native_bridge_and_test_source) {

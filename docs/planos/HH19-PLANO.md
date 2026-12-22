@@ -69,7 +69,13 @@ nenhuma camada legada removida no HH15 volta.
 
 **Situação: só planejado. Não antecipar:** segue a ordem da etapa (HH15 e HH16 concluídos e autorização para começar).
 Pedido: "assim como o BSRecomp", um menu para escolher gráficos, controles e idioma, nas duas edições, com a
-possibilidade de adicionar novos idiomas com dublagem e legendas, ou só legendas. Nada abaixo está implementado.
+possibilidade de adicionar novos idiomas com dublagem e legendas, ou só legendas.
+
+**Parte antecipada em 2026-12-22 (pedido de jogador):** `app/settings_menu.*` (modelo) e `app/menu_window.*` (janela), com pausa entre
+VBlanks, modo de tela (janela ou tela cheia sem borda), V-Sync, resolução interna, remapeamento de teclas e botões, "Sair" e
+`graficos.toml`, que o perfil do RecompLauncher também edita. O painel é uma janela popup desenhada em GDI, não a
+segunda textura da seção 5.2. O resto desta seção (renderizador, filtro, 16:9, áudio, idioma, pacotes, glifos de botões)
+continua só planejado.
 
 ### 5.1 O que reaproveitar do Blue Stinger (MIT)
 
