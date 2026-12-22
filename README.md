@@ -93,6 +93,9 @@ O que mais ajuda agora:
 
 - **v0.11.0:** o jogo pode ficar parado na tela "INSERT DISC 2" no fim do disco 1, e o LOAD de um save do disco 2 não
   funciona. **Corrigido na v0.12.0**: use a versão mais recente.
+- **v0.12.1 e anteriores:** o jogo para depois do primeiro túnel, ao chegar à mansão. **Corrigido na v0.13.0** na nossa
+  reprodução; se ainda parar, grave com o F5 e abra uma issue.
+- Os testes foram feitos só numa NVIDIA RTX 5080. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
 - Ainda não há menu de configurações (gráficos, idioma). A resolução interna se ajusta por `--resolucao` (ou no
   RecompLauncher) e os controles, só pelo `controles.toml`.
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
