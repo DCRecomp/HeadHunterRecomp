@@ -6,7 +6,8 @@ HeadHunter.exe nativo para Windows x64. O codigo do jogo e recompilado do SH-4 p
 maquina: nada e emulado. Esta pasta NAO contem nada do jogo.
 
 Requisitos: Windows 10/11 x64 e o Visual Studio 2022 ou 2026 (ou as Build Tools) com "Desenvolvimento para
-desktop com C++". Os dois discos de Head Hunter em .cdi.
+desktop com C++". Os dois discos de Head Hunter em .cdi. Para ter os filmes, o FFmpeg no PATH: sem ele o jogo e
+instalado sem os filmes (o Builder avisa no fim; instale o FFmpeg e gere de novo).
 
 Aplicacoes
 ----------

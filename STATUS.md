@@ -882,6 +882,16 @@ agora escreve no log o PCW/TSP/TCW do primeiro desenho sem suporte. O F5 não ch
 
 Limite: uma queda do processo (violação de acesso) não gera relatório. A revisão do Codex não rodou (sem cota até 2026-12-29).
 
+## Versão 0.13.0 (2026-12-22, pedido do mantenedor)
+
+Reúne os PRs #1 a #4, já no `main` (`410ec34`): resolução interna até 4K junto com a v0.12.1, texturas YUV422 em VQ (a parada
+depois do primeiro túnel), gravação de diagnóstico com F5 e aviso de filmes ausentes. Este passo muda só `VERSION`, o README,
+o `LEIA-ME-BUILDER.txt` (faltava dizer que os filmes precisam do FFmpeg) e este registro. A tag sai do merge deste PR; as
+conferências do pacote e o SHA-256 ficam na página da release.
+
+Limites conhecidos: a correção do túnel foi confirmada só na reprodução local, não no PC do jogador, e tudo foi testado
+numa RTX 5080.
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o
