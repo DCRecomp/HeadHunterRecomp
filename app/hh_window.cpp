@@ -8,7 +8,9 @@
 //
 //   HeadHunter [--data <pasta>] [--vblanks N] [--rtc <segundos Unix>] [--log <arquivo> --hash-every K]
 //              [--tempo legado|nativo|experimental] [--saves-pasta <pasta> | --saves-portatil] [--mods <pasta>]
-//              [--resolucao 480|720|960|1080|1440|2160]
+//              [--resolucao 480|720|960|1080|1440|2160] [--tela-cheia | --janela] [--com-vsync | --sem-vsync]
+// Menu do jogo (menu_window.h): F10, ESC ou Back/View do controle pausa o jogo e abre as configuracoes. Video fica em
+// graficos.toml e os botoes em controles.toml, ao lado do executavel; a linha de comando vence o arquivo.
 // Resolucao interna (--resolucao, altura do render 3D em 4:3; 2160 = 4K, 2880x2160): so no render nativo (Vulkan). Acima
 // de 480 a janela apresenta direto pelo Vulkan (window_present); se ele falhar, volta a apresentacao SDL em 640x480.
 // HH15 (fim do legado no produto): --arquivos/--controles/--saves/--video/--audio legado exigem o hardware simulado
@@ -43,7 +45,7 @@
 // --log grava "quadro N: LxA hash H" a cada K VBlanks (mesmo hash do hh-run): prova que a
 // execucao na janela e a mesma do modo headless com o mesmo roteiro.
 // Pasta de dados padrao: data\ ao lado do executavel. Teclas padrao (runtime/input):
-// setas = direcional, ENTER = START, Z/X/A/S = A/B/X/Y. ESC fecha. F5 (reservada) comeca e termina a gravacao de
+// setas = direcional, ENTER = START, Z/X/A/S = A/B/X/Y. ESC abre o menu. F5 (reservada) comeca e termina a gravacao de
 // diagnostico (bug_report.h), salva em --relatorios-pasta (padrao: Documentos\DC-Recomp\Head Hunter\reports).
 //
 // Fase hibrida: liga o runtime temporario (removido do produto no HH15).
@@ -53,14 +55,17 @@
 
 #include "input/input.h"
 #include "input_bridge.h"
+#include "menu_window.h"
 #include "platform/input.h"
 #include "platform/install_config.h"
 #include "platform/saves.h"
+#include "platform/toml_edit.h"
 #include "resolucao.h"
 #include "saida.h"
 #include "window_present.h"
 #include "hh_verified_files.h"
 #include "report_window.h"
+#include "video_settings.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -75,6 +80,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <mutex>
@@ -201,6 +207,24 @@ ni::ActionMap loadActionMap() {
     return m;
 }
 
+// Troca do menu: muda so aquela acao no controles.toml (comentarios e perfis ficam) e passa a valer na hora. Um arquivo com
+// erro nao e tocado. Vazio = ok.
+std::string editActionMap(ni::InputSystem& input, const std::function<bool(std::string&, std::string*)>& edit) {
+    const fs::path path = exeDir() / "controles.toml";
+    try {
+        std::error_code ec;
+        std::string     text = fs::exists(path, ec) ? readFile(path) : ni::ActionMap::default_text(), err;
+        if (!edit(text, &err)) return err;
+        auto map = ni::ActionMap::parse(text, &err);
+        if (!map) return err;
+        if (!hh::native::toml_edit::write_file(path, text, &err)) return err;
+        input.set_map(map.value());
+        return "";
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+}
+
 } // namespace
 
 #ifndef HH_VERSION_TEXT
@@ -254,6 +278,7 @@ int main(int argc, char** argv) {
     uint64_t        hashEvery = 0;
     bool            headless  = false;
     bool            fullscreen = false, vsync = true;
+    bool            fullscreenSet = false, vsyncSet = false, heightSet = false;  // pela linha de comando
     bool            savesPortable = false, renderSet = false;
     bool            timeSet = false;
     fs::path        vmsExport, vmsImport;
@@ -276,8 +301,8 @@ int main(int argc, char** argv) {
         else if (a == "--log" && i + 1 < argc) logPath = argv[++i];
         else if (a == "--hash-every" && i + 1 < argc) hashEvery = std::strtoull(argv[++i], nullptr, 10);
         else if (a == "--headless") headless = true;
-        else if (a == "--tela-cheia") fullscreen = true;
-        else if (a == "--sem-vsync") vsync = false;
+        else if (a == "--tela-cheia" || a == "--janela") fullscreen = a == "--tela-cheia", fullscreenSet = true;
+        else if (a == "--sem-vsync" || a == "--com-vsync") vsync = a == "--com-vsync", vsyncSet = true;
         else if (a == "--arquivos" && i + 1 < argc &&
                  (std::string(argv[i + 1]) == "legado" || std::string(argv[i + 1]) == "nativo"))
             opt.files = std::string(argv[++i]) == "nativo" ? hh::FileProvider::Native : hh::FileProvider::Legacy;
@@ -307,7 +332,7 @@ int main(int argc, char** argv) {
                  (std::string(argv[i + 1]) == "software" || std::string(argv[i + 1]) == "nativo"))
             opt.render = std::string(argv[++i]) == "nativo" ? hh::RenderProvider::Native : hh::RenderProvider::Software, renderSet = true;
         else if (a == "--resolucao" && i + 1 < argc && hh::parse_internal_height(argv[i + 1]))
-            opt.internalHeight = *hh::parse_internal_height(argv[++i]);
+            opt.internalHeight = *hh::parse_internal_height(argv[++i]), heightSet = true;
         else if (a == "--saves-portatil") savesPortable = true;
         else if (a == "--relatorios-pasta" && i + 1 < argc) reportsDir = argv[++i];
         else if (a == "--saves-exportar" && i + 1 < argc) vmsExport = argv[++i];
@@ -322,7 +347,7 @@ int main(int argc, char** argv) {
                                  "[--log <arquivo> --hash-every K] [--headless] [--arquivos legado|nativo] "
                                  "[--tempo legado|nativo|experimental] [--controles legado|nativo] [--saves legado|nativo] "
                                  "[--saves-pasta <pasta> | --saves-portatil] [--video legado|nativo] [--audio legado|nativo] [--render software|nativo] "
-                                 "[--resolucao 480|720|960|1080|1440|2160] [--tela-cheia] [--sem-vsync] "
+                                 "[--resolucao 480|720|960|1080|1440|2160] [--tela-cheia | --janela] [--com-vsync | --sem-vsync] "
                                  "[--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
                                  "[--estado <arquivo> [--estado-cada K]] [--relatorios-pasta <pasta>]\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-exportar <pasta>\n"
@@ -416,6 +441,15 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "[render] --resolucao so vale no render nativo (Vulkan): ignorada\n");
         opt.internalHeight = 480;
     }
+    hh::VideoSettings video;  // graficos.toml (menu do jogo ou RecompLauncher); a linha de comando vence
+    if (!headless) {
+        std::string warn;
+        video = hh::read_video_settings(exeDir(), &warn);
+        if (!warn.empty()) std::fprintf(stderr, "[video] %s\n", warn.c_str());
+        if (!fullscreenSet) fullscreen = video.fullscreen.value_or(false);
+        if (!vsyncSet) vsync = video.vsync.value_or(true);
+        if (!heightSet && opt.render == hh::RenderProvider::Native) opt.internalHeight = video.height.value_or(480);
+    }
     opt.videoAudio = !headless;  // HH12: audio dos filmes nativos so com a janela (headless: saida nula)
     opt.audioDevice = !headless;
     // modo portatil gravado pelo Recompiler (instalacao.toml ao lado do executavel; vale ao abrir o jogo direto)
@@ -458,6 +492,8 @@ int main(int argc, char** argv) {
         ro.about += "Opcoes:";
         for (int i = 1; i < argc; ++i) ro.about += std::string(" ") + argv[i];
         ro.about += argc > 1 ? "\n" : " nenhuma\n";
+        ro.about += "Video: " + std::string(fullscreen ? "tela cheia" : "janela") + "; V-Sync " + (vsync ? "ligado" : "desligado") +
+                    "; resolucao interna " + std::to_string(opt.internalHeight) + "\n";
         report = std::make_unique<hh::diag::ReportWindow>(std::move(ro));
     }
 
@@ -593,6 +629,7 @@ int main(int argc, char** argv) {
 
     Shared            shared;
     std::string       presentError;  // falha de apresentacao (thread da janela)
+    hh::PauseGate     pause;         // menu aberto: o jogo espera entre dois VBlanks
     opt.stop    = &stop;
     opt.onFrame = [&](const hh::HostFrame& f) {
         if (log && f.vblank % hashEvery == 0) {
@@ -604,9 +641,12 @@ int main(int argc, char** argv) {
         }
         if (headless) return;
         report->on_frame(f);
-        std::lock_guard lk(shared.mu);
-        shared.frame = f;
-        ++shared.seq;
+        {
+            std::lock_guard lk(shared.mu);
+            shared.frame = f;
+            ++shared.seq;
+        }
+        pause.wait();
     };
 
     hh::HostResult result;
@@ -618,21 +658,22 @@ int main(int argc, char** argv) {
             std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
             return 1;
         }
-        const SDL_WindowFlags windowFlags = SDL_WINDOW_RESIZABLE | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
+        auto windowFlags = [&] { return SDL_WINDOW_RESIZABLE | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0); };
         SDL_Window*   win = nullptr;
         SDL_Renderer* ren = nullptr;
         auto          openSdl = [&] {  // a apresentacao de sempre: a imagem de 640x480 pelo SDL_Renderer
-            win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, windowFlags);
+            win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, windowFlags());
             ren = win ? SDL_CreateRenderer(win, nullptr) : nullptr;
             if (!ren || !SDL_SetRenderLogicalPresentation(ren, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX)) return false;
             SDL_SetRenderVSync(ren, vsync ? 1 : 0);  // sem vsync o quadro ainda aparece; nao e erro
             return true;
         };
         std::unique_ptr<hh::VulkanPresenter> direct;  // --resolucao acima de 480
+        bool canUpscale = opt.render == hh::RenderProvider::Native;
         if (opt.internalHeight != 480) {
             std::string why;
             if (hh::vulkan_presenter_prepare(&why)) {
-                win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, windowFlags | SDL_WINDOW_VULKAN);
+                win = SDL_CreateWindow("Head Hunter (Preview)", 1280, 960, windowFlags() | SDL_WINDOW_VULKAN);
                 if (win) direct = hh::make_vulkan_presenter(win, &why);
                 else why = SDL_GetError();
             }
@@ -640,6 +681,7 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "[apresentacao] Vulkan direta indisponivel (%s): resolucao interna de 480\n", why.c_str());
                 if (win) SDL_DestroyWindow(win), win = nullptr;
                 opt.internalHeight = 480;
+                canUpscale         = false;
             }
         }
         if (!direct && !openSdl()) {
@@ -648,6 +690,68 @@ int main(int argc, char** argv) {
         }
 
         report->attach(win, ren);
+
+        bool running = true;
+        // Menu do jogo. O que a linha de comando fixou muda so nesta execucao, sem gravar.
+        auto saveVideo = [&](const hh::VideoSettings& v) {
+            std::string err;
+            return hh::save_video_settings(exeDir(), v, &err) ? std::string() : err;
+        };
+        hh::MenuWindow*         menuPtr = nullptr;
+        hh::MenuWindow::Options mo;
+        mo.actions.fullscreen = [&](bool on) -> std::string {
+            if (!SDL_SetWindowFullscreen(win, on)) return SDL_GetError();
+            menuPtr->menu().state.fullscreen = fullscreen = on;
+            return fullscreenSet ? "" : saveVideo({.fullscreen = on});
+        };
+        mo.actions.vsync = [&](bool on) -> std::string {
+            if (ren && !SDL_SetRenderVSync(ren, on ? 1 : 0)) return SDL_GetError();
+            menuPtr->menu().state.vsync = vsync = on;  // a apresentacao direta le a cada quadro
+            return vsyncSet ? "" : saveVideo({.vsync = on});
+        };
+        mo.actions.height = [&](uint32_t h) -> std::string {
+            std::string err = saveVideo({.height = h});
+            if (err.empty()) menuPtr->menu().state.nextHeight = h;
+            return err;
+        };
+        mo.actions.controls = [&](const std::string& a, bool pad) {
+            return input->map().controls_of(a, pad, pad ? input->active_gamepad_guid() : "");
+        };
+        mo.actions.rebind = [&](const std::string& a, const std::string& c, bool pad) {
+            return editActionMap(*input, [&](std::string& text, std::string* err) {
+                return ni::ActionMap::rebind(text, a, c, pad, pad ? input->active_gamepad_guid() : "", err);
+            });
+        };
+        mo.actions.restore = [&](bool pad) {
+            return editActionMap(*input, [&](std::string& text, std::string* err) {
+                return ni::ActionMap::restore_defaults(text, pad, pad ? input->active_gamepad_guid() : "", err);
+            });
+        };
+        mo.actions.quit = [&] { running = false; };
+        mo.key_name     = keyName;
+        auto inUse      = [&](const std::string& control, bool pad) {
+            if (!input) return false;
+            for (const std::string& a : ni::ActionMap::menu_actions(pad))
+                for (const std::string& c : mo.actions.controls(a, pad))
+                    if (c == control) return true;
+            return false;
+        };
+        mo.key_in_use    = [&](const std::string& c) { return inUse(c, false); };
+        mo.button_in_use = [&](const std::string& c) { return inUse(c, true); };
+        mo.paused        = [&](bool on) {
+            std::fprintf(stderr, "[menu] %s\n", on ? "aberto (jogo em pausa)" : "fechado");
+            // o que estava apertado nao fica preso no jogo, e o botao que fechou o menu nao vira comando
+            if (input) input->release_keyboard(), input->release_gamepad_buttons();
+            else if (keys) keys->releaseAll();
+            pause.set(on);
+        };
+        hh::MenuWindow menu(mo);  // copia: inUse usa mo.actions depois
+        menuPtr      = &menu;
+        menu.menu().state = {.fullscreen = fullscreen, .vsync = vsync, .height = opt.internalHeight,
+                             .nextHeight = heightSet ? opt.internalHeight : video.height.value_or(480), .vulkan = canUpscale,
+                             .remap = input && !(script && *script), .fullscreenForced = fullscreenSet,
+                             .vsyncForced = vsyncSet, .heightForced = heightSet};
+        menu.attach(win);
 
         std::atomic<bool> finished{false};
         std::thread       game([&] {
@@ -660,7 +764,6 @@ int main(int argc, char** argv) {
         SDL_Texture* tex = nullptr;
         uint32_t     tw = 0, th = 0;
         uint64_t     shown   = 0;
-        bool         running = true;
         bool         redraw  = true;
         while (running) {
             SDL_Event e;
@@ -669,9 +772,9 @@ int main(int argc, char** argv) {
                 // com o aviso do F5 na tela ha duas janelas: fechar a do jogo tem de bastar
                 else if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(win)) running = false;
                 else if (report->key(e)) continue;  // F5: nunca chega ao jogo
+                else if (menu.event(e)) continue;
                 else if ((e.type == SDL_EVENT_KEY_DOWN || e.type == SDL_EVENT_KEY_UP) && !e.key.repeat) {
-                    if (e.key.key == SDLK_ESCAPE && e.type == SDL_EVENT_KEY_DOWN) running = false;
-                    else if (const std::string n = keyName(e.key.key); !n.empty()) {
+                    if (const std::string n = keyName(e.key.key); !n.empty()) {
                         if (input) input->key(n, e.type == SDL_EVENT_KEY_DOWN);
                         else if (keys) keys->key(n, e.type == SDL_EVENT_KEY_DOWN);
                     }
@@ -684,6 +787,7 @@ int main(int argc, char** argv) {
                     gamepadEvent(*input, e);
                 }
             }
+            menu.tick();
             bool fresh = false;
             {
                 std::lock_guard lk(shared.mu);
@@ -699,10 +803,11 @@ int main(int argc, char** argv) {
                 else if (++failures >= 30) {  // nao voltou: a apresentacao SDL ate o fim da sessao
                     std::fprintf(stderr, "[apresentacao] Vulkan direta falhou: apresentacao SDL em 640x480\n");
                     direct.reset();
-                    report->detach();  // o aviso do F5 e filho da janela que sai
+                    report->detach();  // o aviso do F5 e filho da janela que sai; o menu tambem
+                    menu.detach();
                     SDL_DestroyWindow(win);
                     if (!openSdl()) presentError = std::string("janela: ") + SDL_GetError();
-                    else report->attach(win, ren);
+                    else report->attach(win, ren), menu.attach(win);
                     fresh = frame.width && frame.height, redraw = true;
                 } else SDL_Delay(10);
             }
@@ -729,11 +834,13 @@ int main(int argc, char** argv) {
         // janela fechada durante a gravacao: salva antes de esperar o jogo (que pode estar travado)
         if (!finished) report->end(presentError.empty() ? "a janela foi fechada" : "falha da janela", presentError);
         stop = true;  // o jogo para no proximo VBlank ou ponto de poll (hh_host)
+        pause.set(false);
         game.join();
         report->end(result.end == hh::HostEnd::Error ? "o jogo parou com erro" : "o jogo terminou", result.error);
         if (tex) SDL_DestroyTexture(tex);
         if (direct) std::fputs(direct->stats().c_str(), stderr);
         direct.reset();  // antes da janela (a superficie e dela)
+        menu.detach();
         if (ren) SDL_DestroyRenderer(ren);
         SDL_DestroyWindow(win);
         SDL_Quit();

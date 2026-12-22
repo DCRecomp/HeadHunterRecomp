@@ -478,6 +478,19 @@ if(HH_GENERATED_DIR AND HH_BUILD_WINDOW)
   set_tests_properties(hh16_reproducao PROPERTIES LABELS campanha)
 endif()
 
+# Menu do jogo (F10/ESC): modelo, graficos.toml e troca de botoes no controles.toml.
+add_executable(hh_menu_tests unit/main.cpp unit/test_menu.cpp)
+target_include_directories(hh_menu_tests PRIVATE unit)
+target_link_libraries(hh_menu_tests PRIVATE hh_menu)
+add_test(NAME hh_menu_tests COMMAND hh_menu_tests)
+if(TARGET HeadHunter)  # os eventos do SDL no menu, sem tela
+  add_executable(hh_menu_window_tests unit/main.cpp unit/test_menu_window.cpp ${PROJECT_SOURCE_DIR}/app/menu_window.cpp)
+  target_include_directories(hh_menu_window_tests PRIVATE unit)
+  target_link_libraries(hh_menu_window_tests PRIVATE hh_menu SDL3::SDL3-static gdi32)
+  add_test(NAME hh_menu_window_tests COMMAND hh_menu_window_tests)
+  set_tests_properties(hh_menu_window_tests PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+endif()
+
 # Regra de temporarios (2026-11-14, AGENTS.md): nada fora da pasta de trabalho. Todos os testes deste diretorio recebem
 # TMP/TEMP em tmp/ctest do workspace (ignorado), o que o std::filesystem::temp_directory_path do Windows segue (os
 # cartoes temporarios do --headless e do hh-run, os diretorios dos unitarios).

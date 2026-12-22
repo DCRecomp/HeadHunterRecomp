@@ -22,7 +22,7 @@ precisa zerar de novo.
    Alternativas sem o gravador: `tools\dist\Jogar-e-Gravar-Campanha.cmd`, ou `python -I tools\dev\campanha.py janela`.
 2. Jogue normalmente, com teclado ou controle.
 3. **Salve no jogo antes de fechar a janela.** A sessão seguinte continua do último SAVE (use LOAD no título).
-4. Feche a janela do jogo para terminar a sessão. **ESC também fecha o jogo na hora, sem perguntar**: a sessão fica
+4. Feche a janela do jogo para terminar a sessão. O menu do jogo (ESC ou F10) também tem a opção de sair: a sessão fica
    gravada, mas o que foi jogado depois do último SAVE não passa para a sessão seguinte.
 
 ## Dicas

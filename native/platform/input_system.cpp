@@ -27,6 +27,8 @@ struct Pad {
     bool                         connected = true;
     std::set<std::string>        down;   // botoes apertados (nomes do controle)
     std::map<std::string, float> axes;   // eixos (nomes do controle)
+    std::set<std::string>        held;   // XInput: soltos por release_gamepad_buttons e ainda apertados
+    bool                         release = false;
     uint64_t                     activity = 0;
 };
 
@@ -211,6 +213,9 @@ struct InputSystem::Impl {
             std::set<std::string> down;
             for (const M& k : kMap)
                 if (b & k.bit) down.insert(k.name);
+            if (p->release) p->held = down, p->release = false;
+            std::erase_if(p->held, [&](const std::string& n) { return !down.count(n); });
+            for (const std::string& n : p->held) down.erase(n);
             std::map<std::string, float> axes;
             axes["leftx"]        = axis_from_s16(x.lx);
             axes["lefty"]        = -axis_from_s16(x.ly);  // XInput: y para cima
@@ -247,6 +252,16 @@ void InputSystem::key(std::string_view name, bool down) {
 void InputSystem::release_keyboard() {
     std::lock_guard lk(impl_->mu);
     impl_->keys.clear();
+}
+
+void InputSystem::release_gamepad_buttons() {
+    std::lock_guard lk(impl_->mu);
+    for (Pad& p : impl_->pads) p.down.clear(), p.release = true;
+}
+
+void InputSystem::set_map(ActionMap map) {
+    std::lock_guard lk(impl_->mu);
+    map_ = std::move(map);
 }
 
 bool InputSystem::connected(const SampleContext& ctx) {
@@ -336,6 +351,12 @@ std::vector<ConnectionEvent> InputSystem::drain_events() {
 int InputSystem::active_gamepad() const {
     std::lock_guard lk(impl_->mu);
     return impl_->active(map_.options);
+}
+
+std::string InputSystem::active_gamepad_guid() const {
+    std::lock_guard lk(impl_->mu);
+    const int       a = impl_->active(map_.options);
+    return a < 0 ? std::string() : impl_->pads[size_t(a)].guid;
 }
 
 std::vector<std::string> InputSystem::gamepad_names() const {

@@ -51,7 +51,8 @@ jogo segue para o disco 2 sem pedir troca.
 
 ### 4. Jogue
 
-Abra **`HeadHunter.exe`** na pasta de instalação. **ESC** fecha o jogo.
+Abra **`HeadHunter.exe`** na pasta de instalação. **F10**, **ESC** ou **Back/View** no
+controle pausa o jogo e abre o menu, que também tem a opção de sair.
 
 | Dreamcast | Teclado | Controle (posição Xbox) |
 |---|---|---|
@@ -61,17 +62,21 @@ Abra **`HeadHunter.exe`** na pasta de instalação. **ESC** fecha o jogo.
 | Gatilhos L / R | Q / W | LT / RT |
 | Start | Enter | Start |
 
-- **Trocar teclas:** edite `controles.toml` na pasta do jogo. Exemplo:
+- **Menu do jogo (F10):** modo de tela, V-Sync, resolução interna, teclas e botões do controle. O jogo fica em pausa enquanto
+  ele está aberto. Use setas, direcional ou mouse. Tudo vale na hora, menos a resolução interna, que vale na próxima abertura.
+- **Trocar teclas e botões:** no menu, ou editando `controles.toml` na pasta do jogo (ali também dá para ligar duas teclas à
+  mesma ação e mudar os analógicos). F5, F10 e ESC são do próprio programa. Exemplo:
   ```toml
   [teclado]
   A = ["SPACE", "Z"]   # A no espaço ou no Z
   [controle]
   A = "b"
   ```
-- **Resolução interna (até 4K):** abra o jogo com `HeadHunter.exe --resolucao 1080`. Aceita `480` (a original, o
+- **Resolução interna (até 4K):** no menu, ou abrindo o jogo com `HeadHunter.exe --resolucao 1080`. Aceita `480` (a original, o
   padrão), `720`, `960`, `1080`, `1440` e `2160` (ou `4k`). A imagem continua em 4:3 (2160 desenha 2880x2160) e exige
   placa com Vulkan. No RecompLauncher, a opção é *Internal resolution*, nas configurações do jogo.
-- **Tela cheia e V-Sync:** `--tela-cheia` abre em tela cheia e `--sem-vsync` desliga o V-Sync. Valem em qualquer resolução e
+- **Tela cheia e V-Sync:** no menu, ou `--tela-cheia` / `--janela` e `--com-vsync` / `--sem-vsync`. O menu e o RecompLauncher
+  gravam em `graficos.toml`; uma opção na linha de comando vence o arquivo, só naquela vez. Valem em qualquer resolução e
   combinam com as outras opções (no RecompLauncher: *Window mode* e *V-Sync*).
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
@@ -96,8 +101,7 @@ O que mais ajuda agora:
 - **v0.12.1 e anteriores:** o jogo para depois do primeiro túnel, ao chegar à mansão. **Corrigido na v0.13.0** na nossa
   reprodução; se ainda parar, grave com o F5 e abra uma issue.
 - Os testes foram feitos só numa NVIDIA RTX 5080. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
-- Ainda não há menu de configurações (gráficos, idioma). A resolução interna se ajusta por `--resolucao` (ou no
-  RecompLauncher) e os controles, só pelo `controles.toml`.
+- O menu ainda não tem proporção 16:9 (o jogo é 4:3), limite de FPS (o jogo roda sempre a 59,94) nem idioma.
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
 - Só Windows por enquanto.
 

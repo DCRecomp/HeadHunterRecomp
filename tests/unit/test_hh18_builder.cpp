@@ -40,6 +40,7 @@ HH_TEST(hh18_package_criterion_covers_old_builder_install) {
     HH_CHECK(is_package_file(L".hh-builder"));
     HH_CHECK(is_package_file(fs::path(L"data") / L"disc" / L"X.AHF"));
     HH_CHECK(!is_package_file(L"controles.toml"));
+    HH_CHECK(!is_package_file(L"graficos.toml"));
     HH_CHECK(!is_package_file(fs::path(L"saves") / L"card0" / L"A.hhsv"));
     HH_CHECK(!is_package_file(fs::path(L"mods") / L"x.dll"));  // DLL so conta na raiz
 }
@@ -52,6 +53,7 @@ HH_TEST(hh18_swap_from_old_builder_keeps_user_files_only) {
     put(dest / L"HeadHunter.exe", "exe antigo");
     put(dest / L"data" / L"velho.bin", "dado que o pacote novo nao tem");
     put(dest / L"controles.toml", "# do usuario\n");
+    put(dest / L"graficos.toml", "vsync = false\n");
     put(dest / L"saves" / L"card0" / L"A.hhsv", "save");
     // pacote novo
     put(stage / L"HeadHunter.exe", "exe novo");
@@ -60,6 +62,7 @@ HH_TEST(hh18_swap_from_old_builder_keeps_user_files_only) {
 
     HH_CHECK(get(dest / L"HeadHunter.exe") == "exe novo");
     HH_CHECK(get(dest / L"controles.toml") == "# do usuario\n");
+    HH_CHECK(get(dest / L"graficos.toml") == "vsync = false\n");
     HH_CHECK(get(dest / L"saves" / L"card0" / L"A.hhsv") == "save");
     HH_CHECK(!fs::exists(dest / L".hh-builder"));          // a marca antiga nao passa como arquivo do usuario
     HH_CHECK(!fs::exists(dest / L"data" / L"velho.bin"));  // nem os dados antigos
@@ -71,6 +74,7 @@ HH_TEST(hh18_swap_from_old_builder_keeps_user_files_only) {
     install_swap(stage, dest, is_package_file);
     HH_CHECK(get(dest / L"HeadHunter.exe") == "exe 3");
     HH_CHECK(get(dest / L"controles.toml") == "# do usuario\n");
+    HH_CHECK(get(dest / L"graficos.toml") == "vsync = false\n");
     HH_CHECK(fs::exists(root / L"HeadHunter.anterior" / L".hh-install"));
     int archived = 0;
     for (const auto& e : fs::directory_iterator(root))

@@ -182,16 +182,36 @@ class Perfil(unittest.TestCase):
     def test_opcoes_da_interface_sao_aceitas_pelo_jogo(self):
         if not GAME:
             self.skipTest('sem o HeadHunter.exe')
-        for setting in self.p['settings']:
-            self.assertEqual(setting['in'], 'args')
+        for setting in [s for s in self.p['settings'] if s['in'] == 'args']:
             self.assertEqual(setting['choices'][0]['args'], [])
             for choice in setting['choices']:
                 with self.subTest(setting=setting['id'], choice=choice['label']):
                     self.assertEqual(self.codigo_do_jogo(choice['args']), 1)  # aceito; a falha e da pasta ausente
 
+    def test_opcoes_de_video_sao_as_do_menu_do_jogo(self):
+        # o launcher e o menu do jogo editam o mesmo arquivo, com as mesmas chaves e os mesmos valores
+        self.assertEqual(self.p['config'], [{'id': 'video', 'format': 'toml', 'file': [{'path': '{install}/HeadHunter/graficos.toml'}]}])
+        hdr = Path(ROOT, 'app', 'video_settings.h').read_text(encoding='utf-8')
+        self.assertIn('kVideoFile = L"graficos.toml"', hdr)
+        cpp = Path(ROOT, 'app', 'video_settings.cpp').read_text(encoding='utf-8')
+        alturas = re.search(r'kInternalHeights\[\] = \{([\d, ]+)\}', Path(ROOT, 'app', 'resolucao.h').read_text(encoding='utf-8'))[1]
+        valores = {'resolucao': alturas.split(', '), 'tela_cheia': ['false', 'true'], 'vsync': ['true', 'false']}
+        padrao = {'resolucao': '480', 'tela_cheia': 'false', 'vsync': 'true'}
+        vistos = {}
+        for s in [s for s in self.p['settings'] if s['in'] == 'video']:
+            (chave, d), = s['defaults'].items()
+            self.assertEqual(d, padrao[chave])
+            self.assertIn('"%s"' % chave, cpp)
+            vistos[chave] = [c['set'] for c in s['choices']]
+        self.assertEqual(vistos, {k: [{k: v} for v in vs] for k, vs in valores.items()})
+        self.assertLessEqual({s['in'] for s in self.p['settings']}, {'args', 'video'})
+
     def test_resolucao_invalida_e_recusada(self):
         if not GAME:
             self.skipTest('sem o HeadHunter.exe')
+        for args in (['--tela-cheia'], ['--janela'], ['--com-vsync'], ['--sem-vsync']):  # vencem o graficos.toml
+            with self.subTest(args=args):
+                self.assertEqual(self.codigo_do_jogo(args), 1)
         for args in (['--resolucao'], ['--resolucao', '0'], ['--resolucao', '1000'], ['--resolucao', '4320']):
             with self.subTest(args=args):
                 self.assertEqual(self.codigo_do_jogo(args), 2)

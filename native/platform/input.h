@@ -108,6 +108,19 @@ public:
     static Result<ActionMap> parse(std::string_view toml, std::string* error);
     // Texto do arquivo padrao, comentado (criado na primeira execucao).
     static std::string default_text();
+    // Nome de tecla aceito em [teclado] ("Z", "ENTER", "F1"...).
+    static bool valid_key(const std::string& key);
+    // Acoes que o menu do jogo troca: 15 do teclado (com ANALOG_*); 11 do controle (os eixos ficam no arquivo).
+    static const std::vector<std::string>& menu_actions(bool gamepad);
+    // Controles ligados a uma acao, na ordem; `guid` = o controle em uso (perfil), so com gamepad.
+    std::vector<std::string> controls_of(const std::string& action, bool gamepad, std::string_view guid = {}) const;
+    // Liga `control` a `action` no texto do controles.toml, no lugar do que a acao tinha, na secao que vale para o `guid`
+    // (o perfil dele, se houver, senao [controle]). Quem usava o controle fica com o que a acao tinha antes (troca). O
+    // resto do arquivo nao muda. false = `text` intacto, com o motivo.
+    static bool rebind(std::string& text, const std::string& action, const std::string& control, bool gamepad,
+                       std::string_view guid, std::string* error);
+    // As acoes de menu_actions voltam ao padrao, na mesma secao.
+    static bool restore_defaults(std::string& text, bool gamepad, std::string_view guid, std::string* error);
     // Mapa de teclado no formato antigo "ACAO = TECLA" por linha (opcao --map).
     Result<void> set_keyboard_legacy(std::string_view text, std::string* error);
 };
@@ -133,11 +146,16 @@ public:
     explicit InputSystem(ActionMap map = ActionMap::defaults());
     ~InputSystem();
 
+    // So a thread da janela le e troca o mapa; a do jogo o usa na amostra.
     const ActionMap& map() const { return map_; }
+    void             set_map(ActionMap map);
 
     // Teclado da janela (nomes do mapa); perder o foco solta as teclas (os controles nao).
     void key(std::string_view name, bool down);
     void release_keyboard();
+    // Solta os botoes dos controles: um botao que continua apertado so volta a valer no proximo aperto (menu do jogo). Os
+    // eixos continuam.
+    void release_gamepad_buttons();
 
     // Controles (backend SDL3 Gamepad, ou outro com nomes iguais). `id` e do backend.
     int  gamepad_added(uint32_t id, std::string_view name, std::string_view guid = {});
@@ -175,6 +193,7 @@ public:
 
     std::vector<ConnectionEvent> drain_events();
     int                          active_gamepad() const;  // indice do controle que alimenta o jogador 1, -1 = nenhum
+    std::string                  active_gamepad_guid() const;  // "" = nenhum
     std::vector<std::string>     gamepad_names() const;
 
     struct Impl;

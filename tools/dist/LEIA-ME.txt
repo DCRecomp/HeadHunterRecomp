@@ -8,7 +8,10 @@ e nao o publique.
 Jogar: abra HeadHunter.exe. Os dois discos estao juntos na pasta data: o jogo nao pede troca de disco.
 
 Controles: teclado e controles (Xbox, PlayStation, Switch e outros pelo SDL3). O mapa fica em controles.toml,
-criado ao lado do executavel na primeira execucao. ESC fecha o jogo.
+criado ao lado do executavel na primeira execucao.
+
+Menu do jogo: F10, ESC ou Back/View no controle. Pausa o jogo e muda modo de tela, V-Sync, resolucao interna, teclas e
+botoes; tambem fecha o jogo. As opcoes de video ficam em graficos.toml.
 
 Saves: Documentos\DC-Recomp\Head Hunter\saves (ou a pasta saves desta instalacao no modo portatil).
 Exportar e importar no formato do Dreamcast (VMS):
@@ -20,7 +23,7 @@ START pula o filme, como no original. Um filme pode ser trocado sem recompilar: 
 SCENE0.mp4; SCENE0.D2.mp4 so para a versao do disco 2). Sem o FFmpeg na hora da compilacao os filmes nao sao
 convertidos e o jogo os pula. HeadHunter.exe --video legado usa o caminho antigo (reserva).
 
-Recompilar de novo na mesma pasta preserva saves, controles e mods. A versao anterior fica em
+Recompilar de novo na mesma pasta preserva saves, controles, video e mods. A versao anterior fica em
 HeadHunter.anterior.
 
 Licencas: pasta licencas (codigo do recompilador MIT, SDL3 zlib, toml++ MIT).
