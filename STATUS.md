@@ -892,6 +892,18 @@ conferências do pacote e o SHA-256 ficam na página da release.
 Limites conhecidos: a correção do túnel foi confirmada só na reprodução local, não no PC do jogador, e tudo foi testado
 numa RTX 5080.
 
+## Última mensagem perdida no fim do processo (2026-12-22)
+
+Na suíte da 0.13.0 o `hh08_discos` falhou uma vez: o `hh-run` recusou o disco de outra versão com o código certo, mas sem a
+mensagem `PARADA`. Com a saída em arquivo ou pipe, o CRT só descarregava o buffer dentro do `ExitProcess`, e as threads que as
+DLLs de vídeo e áudio criam ao carregar faziam essa descarga falhar às vezes. Um programa mínimo que só carrega essas DLLs
+repete o defeito (50 de 227); sem elas, nenhuma perda (351). Já existia na v0.12.1 (38 de 384) e atinge também o
+`HeadHunter.exe` (1 de 150).
+
+Correção: `app/saida.h` descarrega a saída no fim do `main` do `hh-run` e do `HeadHunter`. O passo que falhava: 645 recusas, 645 com a
+mensagem. Teste novo `hh_saida_final` (150 execuções de cada programa): reprova os executáveis anteriores (50 e 1 sem a mensagem) e
+passa com a correção. A revisão do Codex não rodou (sem cota até 2026-12-29).
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o
