@@ -21,7 +21,7 @@ namespace hh::native::render::kamui {
 // Um parametro do TA: 8 ou 16 palavras e a lista em que chegou (0 opaca, 1 modificador opaco, 2 translucida,
 // 3 modificador translucido, 4 punch-through).
 struct ListParam {
-    uint32_t list = 0, words = 0;
+    uint32_t list = 0, words = 0, pass = 0;  // pass: quantos TA_LIST_CONT desde o TA_LIST_INIT
     uint32_t w[16] = {};
 };
 
@@ -52,7 +52,7 @@ struct BlockResult {
 
 class ListSink {
 public:
-    // TA_LIST_INIT: listas novas (descarta o que havia); TA_LIST_CONT: continua as listas, sem lista aberta
+    // TA_LIST_INIT: listas novas (descarta o que havia); TA_LIST_CONT: as listas da passada seguinte (frame_passes.h)
     void list_init();
     void list_continue();
     // um bloco de 32 bytes da FIFO de poligonos
@@ -68,6 +68,7 @@ private:
     std::vector<ListParam> params_;
     uint32_t               bytes_ = 0;
     int                    list_ = -1;  // lista aberta (-1: nenhuma)
+    uint32_t               pass_ = 0;
     bool                   vertex64_ = false, pending_half_ = false;
     ListParam              half_;
     void                   push(const uint32_t* w, uint32_t words);

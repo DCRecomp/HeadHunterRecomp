@@ -282,8 +282,7 @@ void renderList(Sh4Context* c) {
     const uint32_t                    w = s.fs.render_width(), h = s.fs.render_height();
     const native::render::FrameParams fp = nk::frame_params(s.fs, s.heap, w, h);
     static bool                       regionSeen = false, backgroundSeen = false;
-    if (nk::region_sort_differs(s.fs, s.heap, fp.translucent_autosort))
-        noteOnce(regionSeen, "Region Array com modo de ordenacao por tile diferente do global");
+    if (nk::region_passes_differ(s.fs, s.heap)) noteOnce(regionSeen, "Region Array com passadas diferentes entre os tiles");
     bool textured = false;
     nk::background_color(s.fs, s.heap, &textured);
     if (textured) noteOnce(backgroundSeen, "fundo com textura");

@@ -103,7 +103,7 @@ bool same_frame(const nr::FrameParams& a, const nr::FrameParams& b) {
     return a.width == b.width && a.height == b.height && a.clear_color == b.clear_color &&
            bits(a.clear_depth) == bits(b.clear_depth) && a.fog_table == b.fog_table && a.fog_color == b.fog_color &&
            a.fog_vertex_color == b.fog_vertex_color && a.fog_density == b.fog_density &&
-           bits(a.punch_through_ref) == bits(b.punch_through_ref) && a.translucent_autosort == b.translucent_autosort &&
+           bits(a.punch_through_ref) == bits(b.punch_through_ref) && a.passes == b.passes &&
            a.sample_center == b.sample_center && a.attribute_center == b.attribute_center &&
            a.texel_center == b.texel_center && bits(a.small_cull) == bits(b.small_cull) && a.clamp_min == b.clamp_min &&
            a.clamp_max == b.clamp_max;
@@ -502,6 +502,7 @@ nr::DrawState draw_state(const PvrTri& t, uint32_t texture_handle) {
 PvrTri pvr_state(const nr::DrawState& s, const TextureKey* tex) {
     PvrTri t;
     t.list = list_number(s.list);
+    t.pass = s.pass;
     t.isp  = (uint32_t(s.depth) << 29) | (uint32_t(s.cull) << 27) | (uint32_t(!s.depth_write) << 26);
     const uint32_t flt = uint32_t(s.filter);
     uint32_t       env = 0;
@@ -545,7 +546,7 @@ nr::FrameParams frame_params(uint32_t width, uint32_t height) {
     f.fog_vertex_color      = pvr_reg(R(0x0B4));  // FOG_COL_VERT
     f.fog_density           = pvr_reg(R(0x0B8)) & 0xFFFF;  // FOG_DENSITY
     f.punch_through_ref     = float(pvr_reg(R(0x11C)) & 0xFF) / 255.f;
-    f.translucent_autosort  = !(pvr_reg(R(0x098)) & 1);  // ISP_FEED_CFG bit 0
+    f.passes                = pvr_passes_from_regs();
     const uint32_t half     = pvr_reg(R(0x080));           // HALF_OFFSET
     f.sample_center         = half & 1, f.attribute_center = half & 2, f.texel_center = half & 4;
     f.small_cull            = f32(pvr_reg(R(0x078)));      // FPU_CULL_VAL
@@ -563,7 +564,7 @@ PvrFrame pvr_frame(const Frame& f) {
     r.pt_ref           = uint32_t(std::lround(p.punch_through_ref * 255));  // byte / 255.f: a volta e exata
     r.half_offset      = (p.sample_center ? 1u : 0u) | (p.attribute_center ? 2u : 0u) | (p.texel_center ? 4u : 0u);
     r.clamp_max = p.clamp_max, r.clamp_min = p.clamp_min;
-    r.autosort  = p.translucent_autosort;
+    r.passes    = p.passes;
     return r;
 }
 

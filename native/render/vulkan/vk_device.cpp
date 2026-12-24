@@ -557,6 +557,7 @@ private:
     uint32_t        w_ = 0, h_ = 0;
     Image           color_, depth_;
     VkRenderPass    pass_ = VK_NULL_HANDLE;
+    VkRenderPass    passNext_ = VK_NULL_HANDLE;  // as passadas seguintes do quadro: continuam a cor e a profundidade
     VkFramebuffer   fb_ = VK_NULL_HANDLE;
     Buffer          heads_, frags_, readback_, headerRead_, verts_, staging_, tris_;
     uint32_t        fragCapacity_ = 0;
@@ -829,7 +830,7 @@ private:
         at[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, at[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         at[0].initialLayout = VK_IMAGE_LAYOUT_UNDEFINED, at[0].finalLayout = VK_IMAGE_LAYOUT_GENERAL;
         at[1]               = at[0];
-        at[1].format = VK_FORMAT_D32_SFLOAT, at[1].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        at[1].format = VK_FORMAT_D32_SFLOAT, at[1].storeOp = VK_ATTACHMENT_STORE_OP_STORE;  // a passada seguinte a continua
         at[1].finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
         // subpasso 0: opacas, punch-through, translucidas na ordem; 1: translucidas em autosort (a profundidade como
         // entrada, o >= feito no shader com o 1/w do software)
@@ -852,7 +853,7 @@ private:
         dep[2].srcSubpass = 0, dep[2].dstSubpass = 1, dep[2].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
         dep[2].srcStageMask  = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
                                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-        // o store da profundidade no fim do subpasso 1 (mesmo DONT_CARE) e escrita em LATE_FRAGMENT_TESTS: entra no
+        // o store da profundidade no fim do subpasso 1 e escrita em LATE_FRAGMENT_TESTS: entra no
         // destino para ficar ordenado depois da transicao de layout desta dependencia (SYNC-HAZARD-WRITE-AFTER-WRITE)
         dep[2].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
                               VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
@@ -870,6 +871,15 @@ private:
         rp.attachmentCount = 2, rp.pAttachments = at, rp.subpassCount = 2, rp.pSubpasses = sps;
         rp.dependencyCount = 3, rp.pDependencies = dep;
         if (f_.vkCreateRenderPass(dev_, &rp, nullptr, &pass_) != VK_SUCCESS) return false;
+        ++g_live;
+        // as passadas seguintes (frame_passes.h): o mesmo render pass (compativel: os mesmos pipelines e framebuffer), que
+        // le o que a anterior deixou em vez de limpar; espera tambem a cor e a profundidade dela
+        at[0].loadOp = at[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+        at[0].initialLayout = at[0].finalLayout, at[1].initialLayout = at[1].finalLayout;
+        dep[0].srcStageMask |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
+                               VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dep[0].srcAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        if (f_.vkCreateRenderPass(dev_, &rp, nullptr, &passNext_) != VK_SUCCESS) return false;
         ++g_live;
         VkImageView             views[2] = {color_.view, depth_.view};
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
@@ -907,6 +917,7 @@ private:
         pipes_.clear();
         if (fb_) f_.vkDestroyFramebuffer(dev_, fb_, nullptr), --g_live, fb_ = VK_NULL_HANDLE;
         if (pass_) f_.vkDestroyRenderPass(dev_, pass_, nullptr), --g_live, pass_ = VK_NULL_HANDLE;
+        if (passNext_) f_.vkDestroyRenderPass(dev_, passNext_, nullptr), --g_live, passNext_ = VK_NULL_HANDLE;
         freeImage(color_), freeImage(depth_);
         freeBuffer(heads_), freeBuffer(frags_), freeBuffer(readback_), freeBuffer(headerRead_);
     }
@@ -1092,16 +1103,40 @@ private:
         clear[1].depthStencil = {cz, 0};
         VkRenderPassBeginInfo rb{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
         rb.renderPass = pass_, rb.framebuffer = fb_, rb.renderArea = {{0, 0}, {w_, h_}}, rb.clearValueCount = 2, rb.pClearValues = clear;
-        f_.vkCmdBeginRenderPass(cmd_, &rb, VK_SUBPASS_CONTENTS_INLINE);
         // com a profundidade crua, o clamp do depthClamp vai a +-1e30 (o 1/w do jogo cabe; o shader escreve gl_FragDepth)
         VkViewport vp{0, 0, float(w_), float(h_), rawDepth_ ? -1e30f : 0.f, rawDepth_ ? 1e30f : 1.f};
         f_.vkCmdSetViewport(cmd_, 0, 1, &vp);
         const VkDeviceSize zero = 0;
+        bool               resolvedBefore = false;
         f_.vkCmdBindVertexBuffers(cmd_, 0, 1, &verts_.buf, &zero);
         f_.vkCmdBindDescriptorSets(cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS, gfxLayout_, 1, 1, &fragSet_, 0, nullptr);
         VkPipeline bound = VK_NULL_HANDLE;
-        bool       second = false;
-        for (const Batch& b : prep_.batches) {
+        // as passadas do quadro, uma depois da outra (frame_passes.h): cada uma e um render pass e, com translucidas
+        // ordenadas por pixel, a resolucao delas; a seguinte continua a cor e a profundidade
+        size_t next = 0;
+        for (uint32_t pass = 0; pass < fr.passes.count; ++pass) {
+        const size_t begin = next;
+        bool         sorted = false;
+        while (next < prep_.batches.size() && prep_.batches[next].state.pass == pass)
+            sorted = sorted || prep_.batches[next].mode == PassMode::TranslucentAutosort, ++next;
+        if (pass && begin == next) continue;  // sem desenhos (a primeira sempre limpa o quadro)
+        if (pass && sorted && resolvedBefore) {  // listas por pixel vazias de novo (os fragmentos continuam do contador)
+            bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
+                          VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+            f_.vkCmdFillBuffer(cmd_, heads_.buf, kHeader, VkDeviceSize(w_) * h_ * 4, kNone);
+            bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+        }
+        rb.renderPass = pass ? passNext_ : pass_;
+        f_.vkCmdBeginRenderPass(cmd_, &rb, VK_SUBPASS_CONTENTS_INLINE);
+        if (pass && !fr.passes.pass[pass].keep_depth) {
+            VkClearAttachment ca{VK_IMAGE_ASPECT_DEPTH_BIT, 0, clear[1]};
+            VkClearRect       cr{{{0, 0}, {w_, h_}}, 0, 1};
+            f_.vkCmdClearAttachments(cmd_, 1, &ca, 1, &cr);
+        }
+        bool second = false;
+        for (size_t bi = begin; bi < next; ++bi) {
+            const Batch& b = prep_.batches[bi];
             if (b.mode == PassMode::TranslucentAutosort && !second) {
                 f_.vkCmdNextSubpass(cmd_, VK_SUBPASS_CONTENTS_INLINE), second = true, bound = VK_NULL_HANDLE;
             }
@@ -1131,7 +1166,8 @@ private:
         }
         if (!second) f_.vkCmdNextSubpass(cmd_, VK_SUBPASS_CONTENTS_INLINE);
         f_.vkCmdEndRenderPass(cmd_);  // cor em GENERAL (dependencia externa: compute e transferencia)
-        if (prep_.has_autosort) {
+        bound = VK_NULL_HANDLE;
+        if (sorted) {
             f_.vkCmdBindPipeline(cmd_, VK_PIPELINE_BIND_POINT_COMPUTE, resolve_);
             f_.vkCmdBindDescriptorSets(cmd_, VK_PIPELINE_BIND_POINT_COMPUTE, compLayout_, 0, 1, &resolveSet_, 0, nullptr);
             const uint32_t sz[2] = {w_, h_};
@@ -1139,7 +1175,9 @@ private:
             f_.vkCmdDispatch(cmd_, (w_ + 7) / 8, (h_ + 7) / 8, 1);
             imageBarrier(color_.img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                          VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+            resolvedBefore = true;
         }
+        }  // passadas
         bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                       VK_ACCESS_TRANSFER_READ_BIT);
         if (w_ == downW_ && h_ == downH_) {  // resolucao do jogo: a imagem inteira volta (o modo fiel)

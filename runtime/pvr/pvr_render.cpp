@@ -100,10 +100,12 @@ class Parser {
 public:
     std::vector<Prim> prims;
     RenderStats*      st;
+    uint32_t          passes = 1;  // passadas do quadro
     PvrCaptureSink*   sink = nullptr;  // N7a: recebe o que este decodificador produz (nenhum segundo parser)
 
     void feed(const TaParam& p) {
         const uint32_t pcw = p.w[0], type = pcw >> 29;
+        pass_              = std::min(p.pass, passes - 1);  // sem passada propria: a ultima
         if (type == 0) {  // fim de lista
             breakStrip();
             return;
@@ -135,7 +137,7 @@ private:
     Global           g_;
     TaParam          gp_;  // o ultimo global, como chegou (os volumes modificadores tem o modo nele)
     std::vector<Vtx> strip_;
-    uint32_t         list_ = 0;
+    uint32_t         list_ = 0, pass_ = 0;
     int              cx0_ = 0, cy0_ = 0, cx1_ = 0, cy1_ = 0;
 
     void breakStrip() {
@@ -269,6 +271,7 @@ private:
     Prim base() const {
         Prim t;
         t.list     = list_;
+        t.pass     = pass_;
         t.isp      = g_.isp;
         t.tsp      = g_.tsp;
         t.tcw      = g_.tcw;
@@ -302,24 +305,26 @@ uint32_t backgroundColor() {
     return rd(p);
 }
 
-// Region Array tipo 2 (FPU_PARAM_CFG bit 21): cada tile escolhe pre-sort (bit 29 da 1a
-// palavra) e o ISP_FEED_CFG so vale para o tipo 1. O rasterizador nao percorre o Region
-// Array; usa um modo para a tela inteira. Se algum tile pedir outro modo, avisa (uma
-// vez) em vez de divergir em silencio (revisao Codex 2026-10-14). Entradas de 6 palavras,
-// a ultima com o bit 31.
-void checkRegionSortModes(bool autosort) {
-    if (!((pvr_reg(R(0x07C)) >> 21) & 1)) return;
-    uint32_t a = pvr_reg(R(0x02C)) & 0x7FFFFC;
-    for (int n = 0; n < 4096; ++n, a += 24) {
-        uint32_t ctrl;
-        std::memcpy(&ctrl, vram_data() + (a & (kVramSize - 1)), 4);
-        const bool presort = (ctrl >> 29) & 1;
-        if (presort == autosort) {
-            note("Region Array com modo de ordenacao por tile diferente do global");
-            return;
-        }
-        if (ctrl >> 31) return;
+// As passadas do Region Array tipo 2 (FPU_PARAM_CFG bit 21; render/frame_passes.h). O rasterizador nao percorre o Region
+// Array: usa as passadas do primeiro tile no quadro inteiro. Se algum tile pedir outras, avisa (uma vez) em vez de
+// divergir em silencio (revisao Codex 2026-10-14).
+native::render::FramePasses regionPasses(bool* uniform) {
+    const bool autosort = !(pvr_reg(R(0x098)) & 1);  // ISP_FEED_CFG bit 0 (vale para o tipo 1)
+    if (!((pvr_reg(R(0x07C)) >> 21) & 1)) {
+        native::render::FramePasses p;
+        p.pass[0].autosort = autosort;
+        return p;
     }
+    return native::render::region_passes(pvr_reg(R(0x02C)) & 0x7FFFFC, autosort, [](uint32_t a) {
+        uint32_t v;
+        std::memcpy(&v, vram_data() + (a & (kVramSize - 1)), 4);
+        return v;
+    }, uniform);
+}
+void checkRegionPasses() {
+    bool uniform = true;
+    regionPasses(&uniform);
+    if (!uniform) note("Region Array com passadas diferentes entre os tiles");
 }
 
 void writeBack(const soft::Image& r) {
@@ -380,6 +385,8 @@ struct Profile {
 void pvr_render_set_capture(PvrCaptureSink* sink) { g_sink = sink; }
 uint32_t pvr_background_color() { return backgroundColor(); }
 
+native::render::FramePasses pvr_passes_from_regs() { return regionPasses(nullptr); }
+
 PvrFrame pvr_frame_from_regs() {
     PvrFrame f;
     f.background       = backgroundColor() & 0xFFFFFF;  // o alfa do fundo e sempre 0xFF (fillBackground)
@@ -389,8 +396,7 @@ PvrFrame pvr_frame_from_regs() {
     f.pt_ref           = pvr_reg(R(0x11C)) & 0xFF;         // PT_ALPHA_REF
     f.half_offset      = pvr_reg(R(0x080)) & 7;            // HALF_OFFSET
     f.clamp_max = pvr_reg(R(0x0BC)), f.clamp_min = pvr_reg(R(0x0C0));
-    // ISP_FEED_CFG (0x098) bit 0: 1 = pre-sort (translucidos na ordem de submissao), 0 = autosort por pixel
-    f.autosort = !(pvr_reg(R(0x098)) & 1);
+    f.passes = pvr_passes_from_regs();
     return f;
 }
 
@@ -410,12 +416,13 @@ RenderStats pvr_render(Sh4Context* c) {
     st.width            = ((clip & 0x3F) + 1) * 32;
     st.height           = (((clip >> 16) & 0xF) + 1) * 32;
     const PvrFrame fr = pvr_frame_from_regs();
-    checkRegionSortModes(fr.autosort);
+    Parser         parser;
+    checkRegionPasses();
+    parser.passes = fr.passes.count;
     soft::Image img;
     img.width = st.width, img.height = st.height;
     img.color.assign(size_t(st.width) * st.height, 0xFF000000 | fr.background);  // ISP_BACKGND_T (outro renderizador)
 
-    Parser parser;
     parser.st   = &st;
     parser.sink = g_sink;
     if (g_sink) g_sink->begin(st.width, st.height);
@@ -446,6 +453,6 @@ void pvr_write_framebuffer(std::span<const uint32_t> argb, uint32_t width, uint3
     writeBack(img);
 }
 
-void pvr_check_region_sort(bool autosort) { checkRegionSortModes(autosort); }
+void pvr_check_region_passes() { checkRegionPasses(); }
 
 } // namespace hh

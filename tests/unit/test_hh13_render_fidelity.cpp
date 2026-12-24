@@ -112,9 +112,13 @@ int64_t evaluate(const nr::FidelityScene& s, uint32_t px, uint32_t py, bool tria
     const auto fr    = fragments(s, px, py);
     uint32_t   color = s.cl.frame.clear_color & 0xFFFFFF;
     float      depth = 0;  // fundo: o mais longe
+    // passadas (Region Array tipo 2): cada uma com as suas listas, sobre a cor (e, com o bit 30, a profundidade) da anterior
+    for (uint32_t pass = 0; pass < s.cl.frame.passes.count; ++pass) {
+    const nr::FramePass& ps = s.cl.frame.passes.pass[pass];
+    if (pass && !ps.keep_depth) depth = 0;
     for (const auto& f : fr) {
         const auto& st = s.cl.draws[f.draw].state;
-        if (st.list != nr::ListType::Opaque) continue;
+        if (st.list != nr::ListType::Opaque || st.pass != pass) continue;
         if (!depth_pass(st.depth, f.inv_w, depth)) continue;
         color = f.argb & 0xFFFFFF;
         if (st.depth_write) depth = f.inv_w;
@@ -122,19 +126,26 @@ int64_t evaluate(const nr::FidelityScene& s, uint32_t px, uint32_t py, bool tria
     const uint32_t ref = uint32_t(std::lround(s.cl.frame.punch_through_ref * 255));
     const Frag*    pt  = nullptr;
     for (const auto& f : fr) {  // frente para tras: o mais perto que passa no limiar; empate, o primeiro
-        if (s.cl.draws[f.draw].state.list != nr::ListType::PunchThrough) continue;
+        const auto& st = s.cl.draws[f.draw].state;
+        if (st.list != nr::ListType::PunchThrough || st.pass != pass) continue;
         if ((f.argb >> 24) < ref || f.inv_w < depth) continue;
         if (!pt || f.inv_w > pt->inv_w) pt = &f;
     }
     if (pt) color = pt->argb & 0xFFFFFF, depth = pt->inv_w;
     std::vector<Frag> tr;
     for (const auto& f : fr)
-        if (s.cl.draws[f.draw].state.list == nr::ListType::Translucent && f.inv_w >= depth) tr.push_back(f);
-    std::stable_sort(tr.begin(), tr.end(), [&](const Frag& a, const Frag& b) {
-        return triangleSort ? a.tri_key < b.tri_key : a.inv_w < b.inv_w;
-    });
+        if (const auto& st = s.cl.draws[f.draw].state; st.list == nr::ListType::Translucent && st.pass == pass)
+            if (!ps.autosort || f.inv_w >= depth) tr.push_back(f);
+    if (ps.autosort)
+        std::stable_sort(tr.begin(), tr.end(), [&](const Frag& a, const Frag& b) {
+            return triangleSort ? a.tri_key < b.tri_key : a.inv_w < b.inv_w;
+        });
     for (const auto& f : tr) {
         const auto&    st = s.cl.draws[f.draw].state;
+        if (!ps.autosort) {  // pre-sort: na ordem de submissao, com o compare e a escrita do desenho
+            if (!depth_pass(st.depth, f.inv_w, depth)) continue;
+            if (st.depth_write) depth = f.inv_w;
+        }
         const uint32_t sa = f.argb >> 24;
         auto           fs = factor(st.src, sa), fd = factor(st.dst, sa);
         if (!fs || !fd) return -1;
@@ -144,6 +155,7 @@ int64_t evaluate(const nr::FidelityScene& s, uint32_t px, uint32_t py, bool tria
             o |= uint32_t(std::min(255L, std::lround(c))) << sh;
         }
         color = o;
+    }
     }
     return color;
 }

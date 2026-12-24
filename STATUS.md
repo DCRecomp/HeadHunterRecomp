@@ -75,6 +75,18 @@ Atualizado em 2026-12-24. Este arquivo é a fonte autoritativa do checkpoint.
   na janela (`TimeProvider::finite_work`; ciclos, pontos de controle e entregas iguais) e o limite passa a 256 000 000. O
   laço que chama o `strlen` continua contando, então um laço preso ainda para (`hh15_laco_preso_que_chama_strlen_ainda_para`).
   O texto da parada diz agora as chamadas prováveis, lidas da pilha do jogo. Não medido: as áreas ainda não visitadas.
+- O radar do canto nunca aparecia, em nenhum renderizador (2026-12-24, issue 10; ocorre sem as mudanças do jogador, desde a
+  primeira área a pé). O jogo desenha cada quadro em duas passadas (Region Array tipo 2: 601 entradas, por tile a cena com
+  as translúcidas ordenadas por pixel e, mantendo a profundidade, o que vai por cima na ordem de submissão), separadas no TA
+  por `TA_LIST_CONT`. O projeto juntava as duas numa só, ordenada por pixel, e só avisava no log. O radar (8C0B2758) abre a
+  janela com um retângulo de profundidade ALWAYS atrás de tudo e desenha nela com GREATER: na passada juntada a cena o
+  escondia inteiro. Correção: as passadas entram na IR (`native/render/frame_passes.h`, `DrawState::pass`), no software, no
+  Vulkan (um render pass por passada), no decodificador do TA e no ListSink. Provas: cenas `duas_passadas_*` (software,
+  Vulkan e avaliador independente, com o controle numa passada só), `two_passes_draw_the_radar_window_over_the_scene`,
+  `region_array_passes`; roteiro do relato em Vulkan com o radar a pé, na moto, na cidade e nos dois treinos da LEILA. As
+  referências privadas de quadros com radar mudam (`HH_AREA1_HASHES`, `HH15_PRODUTO_HASHES`). Aproximação: o quadro inteiro
+  usa as passadas do primeiro tile (o jogo usa as mesmas em todos; se mudar, o log avisa). Não verificado: placa AMD, a
+  fábrica (Dinofuel) e a comparação com a imagem de um console.
 - O jogo usa YUV422 comprimido em VQ (2026-12-21, relato "Doesn't work past the first tunnel"): os cenários da mansão
   Stern, a área logo depois do primeiro túnel, têm três texturas 512x512 com TCW `580DECC4`, `580E0DC4` e `580E2EC4`
   (VQ, formato 3, twiddled). Nenhum decodificador do projeto lia YUV422 fora do modo linear, e o produto parava de

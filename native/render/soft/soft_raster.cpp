@@ -365,20 +365,24 @@ private:
 // As listas na ordem do hardware (opaca, punch-through, translucida) e a resolucao das ordenadas por pixel; `lap`
 // mede as fases (diagnostico). Devolve o numero de fragmentos translucidos ordenados.
 template <class Lap> size_t drawLists(std::span<const Tri> prims, Raster& r, Lap lap) {
-    // ISP_FEED_CFG (0x098) bit 0: 1 = pre-sort (translucidos na ordem de submissao),
-    // 0 = autosort por pixel (o jogo usa 0x00800408)
+    // cada passada do Region Array (frame_passes.h) diz se as translucidas sao ordenadas por pixel (autosort) ou ficam
+    // na ordem de submissao (pre-sort), e se a profundidade da anterior continua
     std::vector<Raster::Frag> frags;
-    const bool                autosort = r.fr.autosort;
-    for (uint32_t list : {0u, 4u, 2u}) {
-        r.frags = (list == 4 || (list == 2 && autosort)) ? &frags : nullptr;
-        for (const Tri& t : prims)
-            if (t.list == list) r.draw(t, list);
-        if (list == 4) r.resolvePunchThrough(frags);
-        lap(list == 0 ? 1 : (list == 4 ? 2 : 3));
+    size_t                    nfrags = 0;
+    for (uint32_t pass = 0; pass < r.fr.passes.count; ++pass) {
+        const bool autosort = r.fr.passes.pass[pass].autosort;
+        if (pass && !r.fr.passes.pass[pass].keep_depth) std::fill(r.depth.begin(), r.depth.end(), r.fr.background_depth);
+        for (uint32_t list : {0u, 4u, 2u}) {
+            r.frags = (list == 4 || (list == 2 && autosort)) ? &frags : nullptr;
+            for (const Tri& t : prims)
+                if (t.list == list && t.pass == pass) r.draw(t, list);
+            if (list == 4) r.resolvePunchThrough(frags);
+            lap(list == 0 ? 1 : (list == 4 ? 2 : 3));
+        }
+        nfrags += frags.size();
+        if (autosort) r.resolveSorted(frags);
+        lap(4);
     }
-    const size_t nfrags = frags.size();
-    if (autosort) r.resolveSorted(frags);
-    lap(4);
     return nfrags;
 }
 

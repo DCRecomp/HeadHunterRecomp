@@ -6,6 +6,7 @@
 #include "test.h"
 
 #include "render/frame_prep.h"
+#include "render/render_ir.h"
 
 #include <cmath>
 #include <limits>
@@ -79,9 +80,56 @@ HH_TEST(frame_prep_phases_flat_color_and_autosort) {
     HH_CHECK(p.batches[0].mode == nr::PassMode::Opaque && p.batches[1].mode == nr::PassMode::PunchThrough);
     HH_CHECK(p.batches[2].mode == nr::PassMode::TranslucentAutosort && p.has_autosort);
     for (int i = 0; i < 3; ++i) HH_CHECK(p.vertices[i].color == 0xFFFF0000);
-    cl.frame.translucent_autosort = false;
+    cl.frame.passes.pass[0].autosort = false;
     nr::prepare_frame(cl, p);
     HH_CHECK(p.batches[2].mode == nr::PassMode::TranslucentOrdered && !p.has_autosort);
+}
+
+// Issue 10: as passadas do Region Array. Como o jogo o monta: por tile, uma entrada sem listas (so limpa), a cena
+// (ordenada por pixel) e o que vai por cima (mantem a profundidade, na ordem de submissao)
+HH_TEST(region_array_passes) {
+    std::vector<uint32_t> ra;
+    auto entry = [&](uint32_t ctrl, bool lists) {
+        ra.push_back(ctrl);
+        for (int i = 0; i < 5; ++i) ra.push_back(lists ? 0x1000u : 0x80000000u);
+    };
+    auto rd = [&](uint32_t a) { return ra.at(a / 4); };
+    entry(0x10000000, false);
+    for (uint32_t tile = 0; tile < 3; ++tile) {
+        entry(0x10000000 | tile << 2, true);
+        entry(0x60000000 | tile << 2 | (tile == 2 ? 0x80000000u : 0), true);
+    }
+    bool             same = false;
+    nr::FramePasses  p    = nr::region_passes(0, true, rd, &same);
+    HH_CHECK(same && p.count == 2);
+    HH_CHECK(p.pass[0].autosort && !p.pass[1].autosort && p.pass[1].keep_depth);
+    HH_CHECK(p == nr::region_passes(0, true, rd));
+    ra[6 * 6] &= ~0x20000000u;  // o ultimo tile ordena por pixel tambem a segunda: avisa; vale o primeiro tile
+    HH_CHECK(nr::region_passes(0, true, rd, &same) == p && !same);
+    // nenhuma lista: uma passada com a ordenacao global
+    ra.clear(), entry(0x80000000, false);
+    p = nr::region_passes(0, false, rd, &same);
+    HH_CHECK(same && p.count == 1 && !p.pass[0].autosort);
+}
+
+// Os lotes saem por passada e, dentro dela, por lista: a opaca da segunda vem depois da translucida da primeira
+HH_TEST(frame_prep_orders_by_pass_then_list) {
+    nr::CommandList cl;
+    cl.frame.width = 32, cl.frame.height = 32;
+    cl.frame.passes.count = 2, cl.frame.passes.pass[1].autosort = false;
+    nr::DrawState op1, tr1, tr0;
+    op1.pass = tr1.pass = 1, tr0.list = tr1.list = nr::ListType::Translucent;
+    for (const auto& s : {tr1, op1, tr0}) add(cl, s, {vtx(0, 0, 1), vtx(10, 0, 1), vtx(0, 10, 1)});
+    nr::PreparedFrame p;
+    nr::prepare_frame(cl, p);
+    HH_CHECK(p.batches.size() == 3);
+    HH_CHECK(p.batches[0].state.pass == 0 && p.batches[0].mode == nr::PassMode::TranslucentAutosort);
+    HH_CHECK(p.batches[1].state.pass == 1 && p.batches[1].mode == nr::PassMode::Opaque);
+    HH_CHECK(p.batches[2].state.pass == 1 && p.batches[2].mode == nr::PassMode::TranslucentOrdered);
+    std::string e;
+    HH_CHECK(nr::validate(cl, &e));
+    cl.frame.passes.count = 1;  // um desenho numa passada que o quadro nao tem
+    HH_CHECK(!nr::validate(cl, &e));
 }
 
 // Modo fiel: cada triangulo vira o retangulo envolvente do software em pixels inteiros (floor(min) a ceil(max),

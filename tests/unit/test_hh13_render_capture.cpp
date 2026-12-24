@@ -732,7 +732,7 @@ HH_TEST(soft_device_conversions_match_the_capture) {
     rc::Frame f;
     f.cl.frame.clear_color = 0xFF123456, f.cl.frame.clear_depth = 0.25f, f.cl.frame.small_cull = 0.5f;
     f.cl.frame.punch_through_ref = 77 / 255.f, f.cl.frame.sample_center = false, f.cl.frame.texel_center = true;
-    f.cl.frame.translucent_autosort = false, f.cl.frame.clamp_min = 0x01020304, f.cl.frame.clamp_max = 0xF0E0D0C0;
+    f.cl.frame.passes.pass[0].autosort = false, f.cl.frame.clamp_min = 0x01020304, f.cl.frame.clamp_max = 0xF0E0D0C0;
     f.texture_stride = 96;
     HH_CHECK(soft::tri_frame(f.cl.frame, 96) == rc::pvr_frame(f));
 }
@@ -835,6 +835,49 @@ HH_TEST(list_sink_matches_the_capture_and_the_comparator_sees_a_change) {
     HH_CHECK(rc::stats().checked == before.checked + 1);  // a cena foi conferida (nao uma captura vazia)
     HH_CHECK(rc::last_frame().cl.draws.size() == 1);
     HH_CHECK(rc::stats().list_mismatch == before.list_mismatch + 1);
+}
+
+// Issue 10: o quadro do jogo tem duas passadas (Region Array tipo 2), separadas no TA por TA_LIST_CONT. O radar abre a
+// janela com ALWAYS atras de tudo e desenha nela com GREATER: na segunda passada (ordem de submissao) aparece por cima da
+// cena; sem ela (Region Array tipo 1, uma passada ordenada por pixel), a cena o esconde
+HH_TEST(two_passes_draw_the_radar_window_over_the_scene) {
+    constexpr uint32_t kTrOrder = 0x20800000u, kAlways = 7u << 29, kGreater = 4u << 29;  // ONE, ZERO; modos do ISP
+    for (const bool two : {true, false}) {
+        CaptureScene s;
+        const uint32_t region[3][6] = {{0x10000000, 1u << 31, 1u << 31, 1u << 31, 1u << 31, 1u << 31},  // so limpa
+                                       {0x10000000, 0, 1u << 31, 0, 1u << 31, 1u << 31},
+                                       {0xE0000000, 0, 1u << 31, 0, 1u << 31, 1u << 31}};
+        std::memcpy(vram_data() + 0x2000, region, sizeof region);
+        s.reg(0x02C, 0x2000);
+        s.reg(0x07C, two ? 1u << 21 : 0);
+        auto strip = [&](uint32_t list, uint32_t isp, float x1, float z, uint32_t color) {
+            s.ta({0x80000002u | list << 24, isp, kTrOrder, 0});
+            s.vtx(0, 0, z, 0, 0, color), s.vtx(x1, 0, z, 0, 0, color);
+            s.vtx(0, 32, z, 0, 0, color), s.vtx(x1, 32, z, 0, 0, color, true);
+            s.endList();
+        };
+        strip(0, kAlways, 32, 1, 0xFFFF0000);  // a cena
+        s.reg(0x160, 0x80000000);              // TA_LIST_CONT
+        s.list.list_continue();
+        s.ta({0x82000002u, kAlways, kTrOrder, 0});  // a janela, atras de tudo
+        for (int i = 0; i < 4; ++i) s.vtx(i & 1 ? 16.f : 0.f, i & 2 ? 32.f : 0.f, 0.001f, 0, 0, 0xFF0000FF, i == 3);
+        s.ta({0x82000002u, kGreater, kTrOrder, 0});  // o conteudo: so aparece na janela
+        for (int i = 0; i < 4; ++i) s.vtx(i & 1 ? 32.f : 8.f, i & 2 ? 32.f : 0.f, 0.002f, 0, 0, 0xFF00FF00, i == 3);
+        s.endList();
+        s.render();
+        s.expectClean();
+        const auto& cl = rc::last_frame().cl;
+        HH_CHECK(cl.frame.passes.count == (two ? 2u : 1u) && cl.draws.size() == 3);
+        HH_CHECK(cl.draws[0].state.pass == 0 && cl.draws[1].state.pass == (two ? 1 : 0) && cl.draws[2].state.pass == (two ? 1 : 0));
+        auto pixel = [](uint32_t x) {  // framebuffer 565 em 0x100000 (caminho de 32 bits)
+            uint16_t v;
+            std::memcpy(&v, vram_data() + 0x100000 + 16 * 64 + 2 * x, 2);
+            return v;
+        };
+        HH_CHECK(pixel(4) == (two ? 0x001F : 0xF800));   // a janela
+        HH_CHECK(pixel(12) == (two ? 0x07E0 : 0xF800));  // o conteudo
+        HH_CHECK(pixel(24) == 0xF800);                   // fora da janela, a cena esta na frente
+    }
 }
 
 // YUV422 em todas as disposicoes que o jogo pode pedir: linear (com e sem stride), twiddled, VQ e as duas com mipmap. O
@@ -960,7 +1003,7 @@ HH_TEST(native_frame_state_matches_the_runtime) {
     const nr::FrameParams a = km::frame_params(fs, heap, 32, 32), b = rc::frame_params(32, 32);
     HH_CHECK(a.clear_color == b.clear_color && a.clear_depth == b.clear_depth && a.fog_color == b.fog_color);
     HH_CHECK(a.punch_through_ref == b.punch_through_ref && a.clamp_max == b.clamp_max && a.clamp_min == b.clamp_min);
-    HH_CHECK(a.translucent_autosort == b.translucent_autosort && a.sample_center == b.sample_center);
+    HH_CHECK(a.passes == b.passes && a.sample_center == b.sample_center);
     HH_CHECK(km::background_color(fs, heap) == pvr_background_color() && fs.texture_stride() == 64);
     // texels: 16 bits twiddled, paleta de 4 bits e de 8 bits contra o decodificador do legado
     for (const rc::TextureKey& k : {rc::TextureKey{(1u << 27) | (kTexA >> 3), 8, 8, 0},

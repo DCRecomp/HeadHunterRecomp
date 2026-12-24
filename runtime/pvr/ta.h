@@ -14,12 +14,13 @@ namespace hh {
 struct TaParam {
     uint32_t list = 0;   // 0 opaca, 1 modificador opaco, 2 translucida, 3 modificador transl., 4 punch-through
     uint32_t words = 0;  // 8 ou 16
+    uint32_t pass = 0;   // passada do quadro: quantos TA_LIST_CONT desde o TA_LIST_INIT
     uint32_t w[16] = {};
 };
 
 void                         ta_reset();
 void                         ta_list_init();      // TA_LIST_INIT: comeca listas novas
-void                         ta_list_continue();  // TA_LIST_CONT: continua as listas atuais
+void                         ta_list_continue();  // TA_LIST_CONT: as listas da passada seguinte
 const std::vector<TaParam>&  ta_params();         // parametros recebidos desde o ultimo init
 uint32_t                     ta_bytes();          // bytes recebidos pela FIFO desde o ultimo init
 

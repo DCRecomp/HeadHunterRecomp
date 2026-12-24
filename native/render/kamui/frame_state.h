@@ -57,7 +57,7 @@ uint32_t background_color(const FrameState& fs, const TextureHeap& heap, bool* t
 FrameParams frame_params(const FrameState& fs, const TextureHeap& heap, uint32_t width, uint32_t height);
 // Region Array tipo 2 (FPU_PARAM_CFG bit 21): true se algum tile pede um modo de ordenacao diferente do global (o
 // rasterizador usa um modo para a tela inteira; o chamador avisa).
-bool region_sort_differs(const FrameState& fs, const TextureHeap& heap, bool autosort);
+bool region_passes_differ(const FrameState& fs, const TextureHeap& heap);
 // A imagem do render (ARGB8888 width x height) no framebuffer: FB_W_SOF1, formato de FB_W_CTRL (com o K e o limiar de
 // alfa), FB_W_LINESTRIDE e o recorte FB_X_CLIP/FB_Y_CLIP. framebuffer_mismatch conta os pixels cujos bytes no
 // framebuffer nao sao os que a gravacao poria (o comparador da verificacao, depois da gravacao do caminho do TA).

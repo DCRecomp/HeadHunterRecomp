@@ -10,6 +10,8 @@
 #include "core/handle.h"
 #include "core/result.h"
 
+#include "render/frame_passes.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -65,6 +67,7 @@ struct DrawState {
     uint8_t       mip_bias = 0;              // TSP bits 11-8 (valor bruto)
     bool          supersample = false;       // TSP bit 12
     bool          src_select = false, dst_select = false;  // TSP bits 25/24: buffer secundario de acumulacao
+    uint8_t       pass = 0;                   // passada do quadro (FrameParams::passes)
     Clip          clip = Clip::None;
     int32_t       clip_x0 = 0, clip_y0 = 0, clip_x1 = 0, clip_y1 = 0;  // pixels, inclusivo
     bool          operator==(const DrawState&) const = default;
@@ -103,7 +106,7 @@ struct FrameParams {
     uint32_t                fog_density = 0;       // FOG_DENSITY (bruto: mantissa e expoente)
     float                   punch_through_ref = 0.5f;  // limiar de alfa
     // regras do rasterizador de referencia que valem para o quadro inteiro (N7a)
-    bool                    translucent_autosort = true;  // translucidos ordenados por pixel (senao, na submissao)
+    FramePasses             passes;                       // as passadas e a ordenacao dos translucidos de cada uma
     bool                    sample_center = true;         // amostra de cobertura/profundidade no centro do pixel
     bool                    attribute_center = true;      // amostra dos atributos no centro do pixel
     bool                    texel_center = true;          // meio texel nas coordenadas de textura
