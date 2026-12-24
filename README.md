@@ -147,7 +147,8 @@ ser distribuídos.
 | Campanha completa verificada nos dois discos | em andamento: precisa ser jogada e gravada |
 | Linux | planejado |
 | Edição *Remastered* (menu de configurações, widescreen, idiomas, texturas HD) | planejado |
-| Mods e projeto C++ editável | planejado |
+| Trocar arquivos do jogo e filmes por versões suas (`mods\assets`, `mods\video`; guia em `docs/MODS.md`) | pronto |
+| API de mods e projeto C++ editável | planejado |
 | Versão 1.0 | planejado |
 
 Detalhes: `STATUS.md` (estado oficial) e `ROADMAP.md` (plano completo).

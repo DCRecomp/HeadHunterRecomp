@@ -115,6 +115,32 @@ HH_TEST(hh08_data_files_mods_verified) {
     HH_CHECK(ok.mods().empty());
 }
 
+// Mod so do disco 2 (_DISCO2/...) de um arquivo igual nos dois discos: aceito com os discos juntos, sem mudar o arquivo
+// comum; recusado sem o recurso correspondente ou numa instalacao de um disco so (nunca seria lido).
+HH_TEST(hh17_data_files_mod_only_disc2) {
+    TempTree t;
+    t.write("disc/DISC/DISK1.ID", "1");
+    t.write("disc/DISC/DISK2.ID", "2");
+    t.write("disc/AHFDATA/A.AHF", pattern(100, 'a'));
+    t.write("mods/_disco2/AHFDATA/a.ahf", pattern(300, 'm'));
+    {
+        nf::DataFileSystem fsys(t.root / "disc", t.root / "mods");
+        HH_CHECK(fsys.mods().size() == 1 && fsys.mods()[0].logical == "_DISCO2/AHFDATA/A.AHF");
+        HH_CHECK(fsys.mods()[0].originalSize == 100 && fsys.mods()[0].modSize == 300);
+        const auto common = fsys.open("AHFDATA/A.AHF"), disc2 = fsys.open("_DISCO2/AHFDATA/A.AHF");
+        HH_CHECK(common && fsys.size(common.value()).value() == 100);
+        HH_CHECK(disc2 && fsys.size(disc2.value()).value() == 300);
+    }
+    t.write("mods/_DISCO2/AHFDATA/NOVO.AHF", "x");
+    HH_CHECK(throwsWith([&] { nf::DataFileSystem f(t.root / "disc", t.root / "mods"); },
+                        "_DISCO2/AHFDATA/NOVO.AHF: nao substitui nenhum recurso"));
+    t.write("um/DISC/DISK1.ID", "1");
+    t.write("um/AHFDATA/A.AHF", "abc");
+    t.write("mods2/_DISCO2/AHFDATA/A.AHF", "x");
+    HH_CHECK(throwsWith([&] { nf::DataFileSystem f(t.root / "um", t.root / "mods2"); },
+                        "_DISCO2/AHFDATA/A.AHF: nao substitui nenhum recurso"));
+}
+
 // Mod que nao pode ser lido e erro claro com o caminho (arquivo aberto com acesso exclusivo).
 HH_TEST(hh08_data_files_unreadable_mod) {
     TempTree t;

@@ -279,6 +279,33 @@ HH_TEST(hh08_gdfs_merged_discs_follow_game_variable) {
     HH_CHECK(g.call(kA.driveStat) == 1);  // o drive nunca abre
 }
 
+// Mod por disco: o arquivo comum do mod vale nos dois discos; com uma versao em _DISCO2, o disco 2 le essa.
+HH_TEST(hh17_gdfs_mod_per_disc) {
+    TempTree t;
+    t.write("disc/DISC/DISK1.ID", "1");
+    t.write("disc/DISC/DISK2.ID", "2");
+    t.write("disc/AHFDATA/A.AHF", "orig");
+    t.write("disc/AHFDATA/B.AHF", "orig");
+    t.write("mods/AHFDATA/A.AHF", "disco1");
+    t.write("mods/_DISCO2/AHFDATA/A.AHF", "do-disco-2");
+    t.write("mods/AHFDATA/B.AHF", "dos-dois");
+    nf::DataFileSystem fsys(t.root / "disc", t.root / "mods");
+    Guest              g;
+    gd::install(g.registry, fsys);
+    auto size = [&](const char* name) {
+        g.str(0x8C100010, name);
+        const uint32_t h = g.call(kA.open, 0x8C100010, 0);
+        if (!h) return uint32_t(0);
+        g.call(kA.getFileSize, h, 0x8C100100);
+        g.call(kA.close, h);
+        return g.u32(0x8C100100);
+    };
+    HH_CHECK(size("/AHFDATA/A.AHF") == 6 && size("/AHFDATA/B.AHF") == 8);
+    const uint32_t two = 2;
+    std::memcpy(g.ram.data() + 0x15174C, &two, 4);
+    HH_CHECK(size("/AHFDATA/A.AHF") == 10 && size("/AHFDATA/B.AHF") == 8);
+}
+
 // HH16.P1: LOAD de um save do outro disco. No console o menu de LOAD (0x8C0EEA20) so aceita um save do disco 2 com o
 // console ligado pelo disco 2; com os discos juntos o boot e sempre pelo disco 1. O getter do disco (0x8C09EC68), so na
 // chamada do menu de LOAD (retorno 0x8C0EEC34) e com o disco do save em r8, passa o jogo para o disco do save; as

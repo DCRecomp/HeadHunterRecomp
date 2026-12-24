@@ -1,6 +1,6 @@
 # STATUS — Head Hunter Recompiled
 
-Atualizado em 2026-11-26. Este arquivo é a fonte autoritativa do checkpoint.
+Atualizado em 2026-12-24. Este arquivo é a fonte autoritativa do checkpoint.
 
 ## Estado das etapas
 
@@ -23,7 +23,7 @@ Atualizado em 2026-11-26. Este arquivo é a fonte autoritativa do checkpoint.
 | HH14 | CONCLUIDA | `docs/relatorios/HH14-RELATORIO.md` (áudio nativo: driver AUDIO64.DRV reconstruído sem ARM7, motor de 64 canais, reverb do jogo, mods/dublagem; nenhum acesso à AICA no nativo além do RTC; sombra do driver igual à do Flycast) |
 | HH15 | EM_ANDAMENTO | `docs/planos/HH15-PLANO.md` (parte 1, HH15.0–HH15.8, concluída: tempo lógico, toda a simulação de hardware e os provedores legados fora do produto, V3 14/14, `docs/relatorios/HH15-RELATORIO.md`; D-HH15-1 decidida B em 2026-10-30: parte 2 em curso, remoção do substrato AOT com a elevação para `native/game`: HH15.9 inventário, HH15.10 infraestrutura e HH15.11a runtime C concluídos, HH15.11b biblioteca matemática com as 33 elevadas e a sonda dos back-edges feitas, HH15.11c cópias de string e por palavras (39 elevadas, 2026-11-18, regressão integral aprovada em 2026-11-25), HH15.11d `memcmp` e `strncpy` (41 elevadas, 2026-11-25), HH15.11e delegação fora do contrato e `memmove` (42 elevadas, 2026-11-26; regressão integral da HH15.11d/e aprovada), HH15.11f `strtol`, `atoi` e o limite de 512 caracteres (45 elevadas, 2026-11-26; regressão integral aprovada), HH15.11g `log10f` e os auxiliares da saída formatada (50 elevadas, 2026-11-26)) |
 | HH16 | EM_ANDAMENTO | `docs/planos/HH16-PLANO.md` (campanha por gravação única do mantenedor, decidida em 2026-11-14). HH16.0 (gravação, estado por leitura, reprodução) e HH16.1 (monitor `tools/dev/campanha.py`) implementadas e testadas sem janela; P0 da passagem de disco e do LOAD do disco 2 corrigidos; placar dos portões na seção 9 do plano. **Falta: a sessão piloto do mantenedor (HH16.P, P3) e os testes de GPU**; depois, a gravação (HH16.2) |
-| HH19 | PENDENTE | `docs/planos/HH19-PLANO.md` (remasterização, equivalente ao N9 do BS; incluída pelo mantenedor em 2026-10-28; depois do HH16 e antes do HH17; só começa com autorização do mantenedor) |
+| HH19 | EM_ANDAMENTO | `docs/planos/HH19-PLANO.md` (remasterização; início autorizado pelo mantenedor em 2026-12-24, antes da campanha: `PLANO-ETAPAS-RESTANTES.md` 8.1). Pronto só o menu dentro do jogo; faltam idiomas, edições, 60 imagens por segundo (seção 7) e o resto |
 | HH17 | PENDENTE | — |
 | HH18 | PENDENTE | — (Builder com Recompiler/Developer antecipado em 2026-10-25; distribuição final pendente) |
 | HH20 | PROPOSTA | `docs/planos/PLANO-ETAPAS-RESTANTES.md` seção 5 (Linux nativo, equivalente ao N9-L do BS; proposta de 2026-11-14, D-P4 pendente; antes da HH19.1) |
@@ -932,6 +932,23 @@ revisão do Codex não rodou (sem cota até 2026-12-29).
 
 Publica o menu de opções do PR #7, já no `main` (`04271c3`). Este passo muda só `VERSION`, o README, o registro da decisão no plano da
 HH19 e este texto. A tag sai do merge deste PR; as conferências do pacote e o SHA-256 ficam na página da release.
+
+## Mods por disco e novo rumo até a partida (2026-12-24, issue 9 e pedido do mantenedor)
+
+- **Mods:** na instalação com os dois discos, `mods\assets\_DISCO2\<caminho>` agora troca, só no disco 2, um arquivo que é igual nos
+  dois discos. Antes o jogo recusava abrir. Um caminho que não existe no disco continua recusado. Guias novos: `docs/MODS.md` e
+  `docs/MODS-VIDEO.md`, citado antes sem existir.
+- **Plano:** ordem nova até a partida única (`PLANO-ETAPAS-RESTANTES.md` 8.1), a decisão D-P6 em aberto e o requisito de 60 imagens por
+  segundo (`HH19-PLANO.md`, seção 7). O jogo desenha 30 hoje; a opção de 60 não existe ainda.
+
+| Verificação | Resultado |
+|---|---|
+| `hh17_data_files_mod_only_disc2` e `hh17_gdfs_mod_per_disc` | passam; sem a mudança os dois programas de teste reprovam |
+| `hh08_arquivos` e `hh08_discos`, com os dados do jogo | passam |
+| `ctest -LE gpu` com os dados (99 testes) | 97 passam. Reprovam `hh15_produto_papeis` e `hh15_produto_papeis_negativo_outra_biblioteca`, que leem o mapa do ligador no formato do gerador Visual Studio e já reprovavam com o Ninja; não foram repetidos no Visual Studio |
+
+Fora: testes de GPU (nada de render mudou) e uma partida com um mod real só do disco 2. A revisão do Codex não rodou (sem cota até
+2026-12-29).
 
 ## Decisões pendentes
 

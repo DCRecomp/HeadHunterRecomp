@@ -1,9 +1,9 @@
 # HH19 — Head Hunter Remastered: planejamento
 
-**Situação: incluída nos planos pelo mantenedor em 2026-10-28. NÃO INICIADA.** Equivalente ao N9 do Blue Stinger
+**Situação: incluída nos planos pelo mantenedor em 2026-10-28; início autorizado em 2026-12-24, antes da campanha
+(`PLANO-ETAPAS-RESTANTES.md` 8.1). Fora o menu antecipado (seção 5), nenhuma subetapa pronta.** Equivalente ao N9 do Blue Stinger
 (`C:\Source\recomp-BStinger\docs\N9-PLANO.md`, referência MIT). Este documento registra só o escopo, a arquitetura e os
-critérios. Nada da HH19 é implementado antes do HH15 (executável sem legado) e do HH16 (campanha completa) concluídos
-e da autorização explícita do mantenedor para começar.
+critérios. A regra antiga (nada antes do HH15 e do HH16) valeu até essa data.
 
 Numeração: HH19 é o próximo número livre; as etapas existentes não foram renumeradas porque o código, os testes e os
 relatórios as citam. A ordem de execução é **HH16 → HH19 → HH17 → HH18**, como o N9 do BS fica entre o N8 (sem legado)
@@ -325,3 +325,53 @@ quadros a 30 fps (ou o equivalente exato a 60 fps na B), áudio original. A grav
 | D-F2 | Os 37 filmes 2,35:1: manter as faixas (fiel ao enquadramento) ou estender em cima e embaixo para encher o 16:9 | manter as faixas; a extensão vertical só como opção depois de amostra |
 | D-F3 | Distribuição: a mesma do BS (pacote identificado fora do GitHub, baixado pelo instalador, desmarcado por padrão) | a mesma, com decisão explícita do mantenedor para o HH |
 | D-F4 | Versão B (modernizada) entra no HH | decidir depois de ver a A |
+
+## 7. 60 imagens por segundo (requisito do mantenedor, 2026-12-24)
+
+Pedidos, repassados pelo agente DCRecomp: "Todos devem rodar com 60FPS" e "Permite ligar nas duas". Passa a ser critério
+de "pronto para a partida": 60 imagens **diferentes** por segundo, na velocidade certa do jogo. Repetir quadro, mudar só o
+contador ou acelerar o jogo não vale. Acima de 60 fica fora por enquanto.
+
+- A opção existe nas **duas edições** e o jogador liga e desliga no menu. Padrão: ligada na Remastered, desligada na
+  Original (o padrão é escolha do DCRecomp, o mantenedor pode mudar).
+- Só a apresentação muda: lógica, física, tempo, som, saves e o contrato da gravação da campanha ficam iguais.
+- Filmes ficam na taxa original.
+
+### 7.1 Medido em 2026-12-24
+
+`HeadHunter --headless --hash-every 1` (v0.14.0 mais este PR), contando em quantos VBlanks (59,94 por segundo) a imagem
+muda. É a cadência do jogo, não o desempenho: não depende da placa.
+
+| Trecho | Imagens novas por segundo | Intervalo |
+|---|---|---|
+| Filmes (SCENE0, SCENE07_08, SCENE46_48) | 30 | 2 VBlanks |
+| Título e menus com animação | 30 | 2 VBlanks |
+| Primeira área, parado e andando | 30 | 2 VBlanks em todos |
+| Arena de chefe no disco 2 (Aquadome) | 30 | 2 VBlanks em todos |
+| Carregamentos | menos de 30 | 4 VBlanks em parte da entrada na área; telas paradas de até 1,6 s |
+
+Não medido: o resto da campanha, a moto e as cenas não interativas com o motor do jogo.
+
+### 7.2 Desenho
+
+O jogo não pode simplesmente rodar a 60: a cadência de 2 VBlanks está no próprio laço, e os 52 literais `30.0` do
+executável indicam que a lógica conta com ela. O quadro intermediário é criado na apresentação, a partir das listas de
+desenho nativas (`native/render/kamui/list_sink`), que já não dependem do hardware simulado. Por isso a remoção do
+substrato AOT não obriga a refazer este trabalho, e ele pode vir antes da HH15.F.
+
+1. Casar os desenhos de duas imagens seguidas (textura, estado, contagem de vértices e ordem) e interpolar posição, cor e
+   coordenada de textura dos que casarem.
+2. Mostrar o intermediário no VBlank em que hoje a imagem se repete. A imagem nova passa a aparecer 1 VBlank depois:
+   atraso previsto de 16,7 ms, a medir.
+3. Sem casamento confiável (corte de câmera, teletransporte, partículas, interface que troca de texto, troca de área),
+   mostrar a imagem original.
+
+| Subetapa | Entrega | Portão |
+|---|---|---|
+| HH19.F0 | análise sem janela: taxa de casamento por trecho e lista dos cortes | relatório; nenhum efeito no produto |
+| HH19.F1 | quadro intermediário no Vulkan, desligado por padrão, com `--fps60` | com a opção ligada e desligada: estado, saves, som e as imagens originais iguais; negativo com corte de câmera |
+| HH19.F2 | opção no menu e no `graficos.toml`, padrão por edição | menu e persistência; as duas edições |
+| HH19.F3 | desempenho: tempo por quadro (mediana, 95% e 99%) em trechos leves e pesados, imagens distintas por segundo, atraso do controle | placa e resolução registradas; configuração mínima só do que foi medido |
+
+Riscos: imagem deformada por casamento errado (por isso a regra 3), interface tremendo, custo de desenhar o dobro em vídeo
+integrado e o atraso de 1 VBlank.
