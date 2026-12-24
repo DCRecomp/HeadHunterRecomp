@@ -87,6 +87,13 @@ Atualizado em 2026-12-24. Este arquivo é a fonte autoritativa do checkpoint.
   referências privadas de quadros com radar mudam (`HH_AREA1_HASHES`, `HH15_PRODUTO_HASHES`). Aproximação: o quadro inteiro
   usa as passadas do primeiro tile (o jogo usa as mesmas em todos; se mudar, o log avisa). Não verificado: placa AMD, a
   fábrica (Dinofuel) e a comparação com a imagem de um console.
+- O som de ambiente virava um ronco alto que crescia e sumia (2026-12-24, issue 10, item 2; ocorre sem as mudanças do
+  jogador). Dois defeitos do tocador nativo: (1) o anel de ADPCM longo aberto com LEA = tamanho - 1 tocava uma amostra a
+  menos por volta, e o decodificador derivava; (2) o salto do ADPCM não era limitado a 0x7FFF. No roteiro do relato, entre
+  150 e 200 s, o canal do ambiente saía com RMS de 7 199 a 7 701 e agora sai com 659 a 2 865. Provas:
+  `hh14_channels_adpcm_long_ring_open_lea` e `hh14_adpcm_jump_limit` (falham sem a correção). Não verificado: a Dinofuel (o
+  roteiro se afasta do que o jogador fez perto do VBlank 30 510 e não chega lá) e a escuta ao lado de um console. As
+  `faltas` do relatório do F5 são o jogo abaixo da velocidade, não este ronco.
 - O jogo usa YUV422 comprimido em VQ (2026-12-21, relato "Doesn't work past the first tunnel"): os cenários da mansão
   Stern, a área logo depois do primeiro túnel, têm três texturas 512x512 com TCW `580DECC4`, `580E0DC4` e `580E2EC4`
   (VQ, formato 3, twiddled). Nenhum decodificador do projeto lia YUV422 fora do modo linear, e o produto parava de

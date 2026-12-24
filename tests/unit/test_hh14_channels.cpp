@@ -129,6 +129,55 @@ HH_TEST(hh14_channels_adpcm_long_ring) {
     HH_CHECK(same);
 }
 
+// O anel de ambiente do jogo abre pelo acDigiOpen, sem pontos de laco: LEA = tamanho - 1. No ADPCM longo a volta toca o
+// anel inteiro; perder a ultima amostra a cada volta faz o decodificador derivar (o ronco da issue 10).
+HH_TEST(hh14_channels_adpcm_long_ring_open_lea) {
+    constexpr int kRing = 64, kLaps = 40;
+    std::vector<int16_t> pcm(kRing * kLaps);
+    for (size_t i = 0; i < pcm.size(); ++i) pcm[i] = int16_t(9000 * std::sin(double(i) * 0.21));
+    na::AicaAdpcmState   enc, st;
+    const auto           adpcm = na::aica_adpcm_encode(pcm, enc);
+    std::vector<int16_t> ref;
+    na::aica_adpcm_decode(adpcm, ref, st);
+    std::vector<uint8_t> ram(2u << 20);
+    na::AicaChannels      a(ram);
+    na::AicaChannelParams p;
+    p.sa = 0x8000, p.pcms = 3, p.loop = true, p.lsa = 0, p.lea = kRing - 1;
+    std::memcpy(&ram[0x8000], adpcm.data(), kRing / 2);
+    a.key_on(0, p);
+    std::vector<int16_t> out;
+    for (int lap = 0; lap < kLaps; ++lap) {
+        auto o = render(a, kRing - 2);
+        for (int i = 0; i < kRing - 2; ++i) out.push_back(o[2 * size_t(i)]);
+        if (lap + 1 < kLaps) std::memcpy(&ram[0x8000], adpcm.data() + kRing / 2 * (lap + 1), kRing / 2);
+        o = render(a, 2);
+        out.push_back(o[0]), out.push_back(o[2]);
+    }
+    size_t wrong = 0;
+    for (size_t i = 0; i < out.size(); ++i) wrong += out[i] != ref[i];
+    HH_CHECK(wrong == 0);
+
+    // o formato 2 (amostra curta em laco) segue com o LEA exato: 63 amostras por volta
+    p.pcms = 2;
+    std::memcpy(&ram[0x8000], adpcm.data(), kRing / 2);
+    a.key_on(1, p), a.key_off(0);
+    const auto o = render(a, 2 * (kRing - 1));
+    bool       same = true;
+    for (size_t i = 0; i < kRing - 1; ++i) same &= o[2 * i] == ref[i] && o[2 * (i + kRing - 1)] == ref[i];
+    HH_CHECK(same);
+}
+
+// Cada salto do ADPCM e limitado a 0x7FFF (a soma tambem satura, mas isso nao basta quando o sinal vem do outro lado).
+HH_TEST(hh14_adpcm_jump_limit) {
+    na::AicaAdpcmState st;
+    st.signal = -20000, st.step = 24576;
+    HH_CHECK(na::aica_adpcm_step(7, st) == -20000 + 32767);  // 24576 * 15 / 8 = 46080
+    st.signal = 20000, st.step = 24576;
+    HH_CHECK(na::aica_adpcm_step(15, st) == 20000 - 32767);
+    st.signal = 100, st.step = 127;
+    HH_CHECK(na::aica_adpcm_step(7, st) == 100 + 127 * 15 / 8);  // saltos pequenos nao mudam
+}
+
 HH_TEST(hh14_channels_gains) {
     HH_CHECK(std::abs(na::aica_tl_gain(16) - std::pow(10.0f, -6.0f / 20.0f)) < 1e-4f);
     HH_CHECK(na::aica_level_gain(0) == 0.0f && na::aica_level_gain(15) == 1.0f);
