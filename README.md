@@ -105,7 +105,8 @@ O que mais ajuda agora:
 - **RecompLauncher, ao passar para a v0.14.0:** as três opções de vídeo voltam ao padrão uma vez, porque agora usam o mesmo arquivo
   do menu do jogo. Quem jogava em 4K precisa escolher de novo.
 - Os testes foram feitos só numa NVIDIA RTX 5080. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
-- O menu ainda não tem proporção 16:9 (o jogo é 4:3), limite de FPS (o jogo roda sempre a 59,94) nem idioma.
+- O menu ainda não tem proporção 16:9 (o jogo é 4:3) nem limite de FPS (o jogo roda sempre a 59,94).
+- Português, russo, japonês e chinês ainda não existem: o idioma só escolhe entre os textos que já vêm nos discos.
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
 - Só Windows por enquanto.
 
