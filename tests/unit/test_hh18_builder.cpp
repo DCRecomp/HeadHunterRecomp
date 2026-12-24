@@ -4,10 +4,14 @@
 #include "test.h"
 
 #include "builder_core.h"
+#include "toolchain.h"
 
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 namespace fs = std::filesystem;
 using namespace hh::builder;
@@ -33,6 +37,40 @@ fs::path freshDir(const char* name) {
 }
 
 } // namespace
+
+// Instalacao de um PC ocupado (2026-12-24): o vcvars passou do limite e a tela dizia so "falhou (codigo 1)". A demora, a falha
+// de verdade e o cancelamento durante a espera sao mensagens diferentes.
+HH_TEST(hh18_slow_compiler_setup_is_named) {
+    const fs::path root = freshDir("vcvars_lento");
+    const fs::path slow = root / L"VC" / L"Auxiliary" / L"Build" / L"vcvars64.bat", bad = root / L"ruim" / L"vcvars64.bat";
+    put(slow, "@ping -n 30 127.0.0.1 >nul\r\n");
+    put(bad, "@exit /b 1\r\n");
+    auto message = [](const ToolchainOptions& o) {
+        try {
+            find_toolchain(o, [](const std::string&) {});
+        } catch (const std::runtime_error& e) {
+            return std::string(e.what());
+        }
+        return std::string();
+    };
+    ToolchainOptions o;
+    HH_CHECK(o.vcvarsTimeoutMs >= 10 * 60 * 1000);
+    o.vcvars = slow, o.vcvarsTimeoutMs = 300;
+    const auto        t0  = std::chrono::steady_clock::now();
+    const std::string msg = message(o);
+    HH_CHECK(msg.find("demorou demais") != std::string::npos && msg.find("falhou") == std::string::npos);
+    o.vcvars = bad, o.vcvarsTimeoutMs = 60000;
+    HH_CHECK(message(o).find("falhou (codigo 1)") != std::string::npos);
+    std::atomic<bool> cancel{false};
+    o.vcvars = slow, o.cancel = &cancel;
+    std::thread       later([&] { std::this_thread::sleep_for(std::chrono::milliseconds(300)), cancel = true; });
+    const std::string stopped = message(o);
+    later.join();
+    HH_CHECK(stopped == "cancelado");
+    HH_CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(25));  // a arvore foi encerrada, sem esperar o .bat
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
 
 HH_TEST(hh18_package_criterion_covers_old_builder_install) {
     HH_CHECK(is_package_file(L"HeadHunter.exe"));

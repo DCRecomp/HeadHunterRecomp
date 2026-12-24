@@ -99,7 +99,13 @@ Toolchain find_toolchain(const ToolchainOptions& opt, const std::function<void(c
     vcEnv[L"HH_VCVARS_PATH"] = tc.vcvars.native();
     const std::wstring cmd = L"cmd.exe /d /u /s /c \"\"%HH_VCVARS_PATH%\" >nul 2>nul && set\"";
     std::vector<std::string> out;
-    const auto r = run_process(cmd, {}, vcEnv, [&](const std::string& l) { out.push_back(l); }, nullptr, true, 120000);
+    const auto r = run_process(cmd, {}, vcEnv, [&](const std::string& l) { out.push_back(l); }, opt.cancel, true, opt.vcvarsTimeoutMs);
+    if (r.cancelled) throw std::runtime_error("cancelado");
+    if (r.timedOut)
+        throw std::runtime_error("a preparacao do compilador (vcvars64.bat) demorou demais (mais de " +
+                                 std::to_string((opt.vcvarsTimeoutMs + 59999) / 60000) +
+                                 " min) e foi interrompida. O compilador esta instalado; o PC pode estar ocupado demais. "
+                                 "Feche outros programas pesados e tente de novo.");
     if (!r.started || r.exitCode != 0) throw std::runtime_error("vcvars64.bat falhou (codigo " + std::to_string(r.exitCode) + ")");
     for (const auto& l : out) {
         const size_t eq = l.find('=', 1);

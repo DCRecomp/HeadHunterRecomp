@@ -723,8 +723,9 @@ Result build(const Request& req, const Callbacks& cb) {
         if (!req.exportOnly) enter(Step::Toolchain);
         const Toolchain tc = req.exportOnly ? Toolchain{} : [&] {
             try {
-                return find_toolchain({req.vswhere, req.vcvars}, log);
+                return find_toolchain({req.vswhere, req.vcvars, cb.cancel}, log);
             } catch (const std::runtime_error& e) {
+                if (cb.cancel && cb.cancel->load()) throw Cancelled{};
                 throw StepError(ErrorKind::Toolchain, e.what());
             }
         }();

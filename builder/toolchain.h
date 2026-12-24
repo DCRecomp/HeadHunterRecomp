@@ -7,6 +7,7 @@
 // runtime do MSVC para copiar ao lado do jogo.
 #include "child_process.h"
 
+#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -26,6 +27,9 @@ struct Toolchain {
 struct ToolchainOptions {
     std::filesystem::path vswhere;  // vazio = local padrao do instalador
     std::filesystem::path vcvars;   // definido: pula o vswhere (instalacao fora do padrao)
+    const std::atomic<bool>* cancel = nullptr;  // o botao de cancelar vale durante a espera
+    // o vcvars leva poucos segundos; com o PC ocupado (antivirus, outra compilacao) ja passou de 2 minutos
+    unsigned vcvarsTimeoutMs = 10 * 60 * 1000;
 };
 
 // Lanca std::runtime_error com mensagem para o usuario (o que falta e como instalar).
