@@ -11,6 +11,11 @@
 #include "gdrom/gdrom.h"
 #include "pvr/holly_intc.h"
 
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+
 
 namespace hh {
 
@@ -36,6 +41,46 @@ bool           g_woken       = false;    // o proximo atendimento foi pedido por
 // HH15.1 (prova de independencia dos ciclos, so na validacao: debug/validacao): ruido no contador de ciclos a cada
 // atendimento e a cada tick. No tempo logico nada pode mudar; no tempo por ciclos (controle) muda.
 void addNoise(Sh4Context* c) { validation_cycle_noise(c); }
+
+// Uma palavra que parece o endereco de volta de uma chamada: codigo do jogo, logo depois de jsr/bsr/bsrf (e do delay
+// slot). So le a RAM.
+bool isReturn(const Sh4Context* c, uint32_t a) {
+    if ((a & 0xFFE00001) != 0x8C000000 || a < 0x8C010004) return false;
+    uint16_t op;
+    std::memcpy(&op, c->ram + ((a - 4) & 0x00FFFFFF), 2);
+    return (op & 0xF0FF) == 0x400B || (op & 0xF000) == 0xB000 || (op & 0xF0FF) == 0x0003;
+}
+
+// O caminho provavel de chamadas (a volta em pr e as que estao na pilha, da mais interna para fora), para o texto de
+// uma parada: o endereco do laco sozinho (uma funcao de biblioteca, por exemplo) nao diz quem o repete.
+std::string callChain(const Sh4Context* c) {
+    std::string out;
+    char        b[16];
+    int         n = 0;
+    const auto  add = [&](uint32_t a) {
+        std::snprintf(b, sizeof b, "%s%08X", n++ ? " < " : "", a);
+        out += b;
+    };
+    if (isReturn(c, c->pr)) add(c->pr);
+    const uint32_t sp = c->r[15];
+    if ((sp & 0x1C000003) == 0x0C000000)
+        for (uint32_t i = 0; i < 1024 && n < 12; i += 4) {
+            const uint32_t at = (sp & 0x00FFFFFF) + i;
+            if (at > 0x00FFFFFC) break;
+            uint32_t w;
+            std::memcpy(&w, c->ram + at, 4);
+            if (isReturn(c, w)) add(w);
+        }
+    return out.empty() ? "desconhecido" : out;
+}
+
+void checkProgress(Sh4Context* c) {
+    try {
+        time_provider().progress(uint32_t(sh4_current_thread()), c->polls, c->pc);
+    } catch (const std::runtime_error& e) {
+        throw std::runtime_error(std::string(e.what()) + ". Chamadas provaveis: " + callChain(c));
+    }
+}
 } // namespace
 
 void sh4_set_service_hook(Sh4ServiceHook fn) { g_serviceHook = fn; }
@@ -74,7 +119,7 @@ void sh4_poll_slow(Sh4Context* c) {
     c->next_poll = c->polls + kProgressTick;
     addNoise(c);
     if (g_serviceHook) g_serviceHook(c);
-    time_provider().progress(uint32_t(sh4_current_thread()), c->polls, c->pc);
+    checkProgress(c);
 }
 
 void sh4_service(Sh4Context* c) {
@@ -92,7 +137,7 @@ void sh4_service(Sh4Context* c) {
     c->next_event = g_logical ? UINT64_MAX : c->cycles + kServiceQuantum;
     if (g_logical) c->next_poll = c->polls + kProgressTick;
     if (g_serviceHook) g_serviceHook(c);  // pode lancar (parada pedida pelo host)
-    time_provider().progress(uint32_t(sh4_current_thread()), c->polls, c->pc);
+    checkProgress(c);
     // transferencia do GD-ROM em andamento (perfil de tempo reios): avanca com o tempo,
     // sem depender de nova syscall (revisao Codex 2026-10-14)
     gdrom_poll(c);

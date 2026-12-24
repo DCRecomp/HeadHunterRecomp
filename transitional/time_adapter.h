@@ -52,11 +52,12 @@ struct Options {
     bool experimental = false;
 };
 
-// D8: limite padrao da janela de trabalho sem espera (pontos de controle), calibrado no N2b-1
-// (docs/N2b-RELATORIO.md): a maior janela legitima medida (cargas de sala, roteiros NEW GAME e
-// exploracao, 8 000 VBlanks) foi 17 232 307; quadros normais ficam abaixo de 1 000 000. Margem
-// de ~3,7x. Em modo sombra a falta de progresso so e registrada.
-constexpr uint64_t kDefaultStallUnits = 64000000;
+// D8: limite padrao da janela de trabalho sem espera (pontos de controle). O N2b-1 calibrou em 64 000 000 so com a
+// primeira area; a carga da Factory Area (FACTORYAREA.AHF) e a da corrida (RACE.AHF) sao trabalho legitimo que termina
+// sozinho em 79 692 753 e 73 112 164 pontos, 3/4 deles no strlen da busca de nomes (8C0DD3A4), e paravam o jogo (issue
+// 10). O strlen saiu da janela (TimeProvider::finite_work) e o limite cobre as cargas ainda nao medidas. Um laco preso
+// passa por qualquer limite: o maior so adia o erro em um ou dois segundos.
+constexpr uint64_t kDefaultStallUnits = 256000000;
 
 // Instala o provedor nativo no runtime (antes de boot_prepare). Lanca std::invalid_argument
 // para mutacao desconhecida ou trace que nao abre.

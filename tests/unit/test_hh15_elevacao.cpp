@@ -8,9 +8,11 @@
 #include "test.h"
 
 #include "cpu/sh4_mem.h"
+#include "cpu/sh4_runtime.h"
 #include "elevacao.h"
 #include "game/angulo.h"
 #include "mods/mod_api.h"
+#include "time_adapter.h"
 
 #include <cstdio>
 #include <cstring>
@@ -364,4 +366,61 @@ HH_TEST(hh15_elevacao_conferir_acusa_cada_divergencia) {
              ev::summary().find("[elevacao]   8C073980 ler_global_8C14B61C: chamadas") != std::string::npos);
     ev::install(ev::Modo::Gerado);
     hh::mods::reset();
+}
+
+// Issue 10: a carga da Factory Area compara nomes (8C0DD3A4: strlen nos dois) dezenas de milhares de vezes sem esperar
+// por nada, e o monitor de progresso parava o jogo. O trabalho do strlen nao conta; o laco que o chama conta.
+namespace {
+// `voltas` voltas de um laco que chama o strlen elevado com um texto de 40 bytes; o texto do erro, vazio se nao parou
+std::string laco_de_nomes(uint64_t limite, uint64_t voltas, bool elevado, uint64_t* feitas = nullptr) {
+    namespace ta = hh::transitional::time;
+    constexpr uint32_t kTexto = 0x8C300000u, kLaco = 0x8C0193F8u, kVolta = 0x8C0DD3B6u;
+    ta::Options        opt;
+    opt.stall_units = limite, opt.experimental = true;
+    ta::install(opt);
+    std::string erro;
+    {
+        Maquina m;
+        for (uint32_t i = 0; i < 40; ++i) hh::sh4_write8(&m.c, kTexto + i, 'a');
+        hh::sh4_write8(&m.c, kTexto + 40, 0);
+        hh::sh4_write16(&m.c, kVolta - 4, 0x430Bu);  // jsr @r3: a volta da chamada, para o texto da parada
+        m.c.pr = kVolta;
+        hh::sh4_set_session_context(&m.c);
+        const auto f = ev::lista()[indice(0x8C1247E8u)].funcao;
+        uint64_t   n = 0;
+        try {
+            for (; n < voltas; ++n) {
+                m.c.r[4] = kTexto;
+                if (elevado) {
+                    f(&m.c);
+                    HH_CHECK(m.c.r[0] == 40);
+                } else
+                    for (int i = 0; i < 40; ++i) ev::volta(&m.c, 0x8C1247ECu);  // o mesmo custo, sem o desconto
+                ev::volta(&m.c, kLaco);
+            }
+        } catch (const std::runtime_error& e) {
+            erro = e.what();
+        }
+        if (feitas) *feitas = n;
+        HH_CHECK(m.c.polls >= n * 41);  // o desconto e so do monitor: os pontos de controle ficam iguais
+        hh::sh4_set_session_context(nullptr);
+    }
+    ta::uninstall();
+    return erro;
+}
+} // namespace
+
+HH_TEST(hh15_strlen_nao_conta_como_falta_de_progresso) {
+    // 4 100 000 pontos com limite de 1 000 000: 100 000 sao do laco, o resto e do strlen
+    HH_CHECK(laco_de_nomes(1000000, 100000, true).empty());
+    // negativo: o mesmo trabalho fora do strlen para
+    HH_CHECK(laco_de_nomes(1000000, 100000, false).find("falta de progresso") != std::string::npos);
+}
+
+HH_TEST(hh15_laco_preso_que_chama_strlen_ainda_para) {
+    uint64_t          n    = 0;
+    const std::string erro = laco_de_nomes(1000000, UINT64_MAX, true, &n);
+    HH_CHECK(erro.find("falta de progresso") != std::string::npos);
+    HH_CHECK(n >= 999000 && n <= 1010000);  // para pelas voltas do proprio laco
+    HH_CHECK(erro.find("Chamadas provaveis: 8C0DD3B6") != std::string::npos);
 }
