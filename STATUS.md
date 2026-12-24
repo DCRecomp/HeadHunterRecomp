@@ -65,6 +65,16 @@ Atualizado em 2026-12-24. Este arquivo é a fonte autoritativa do checkpoint.
   dream-recomp `{0xF1FF,0xF0FD}`; v. `docs/relatorios/HH03-RELATORIO.md`
   §3.5 e `MANUAL_WINS` em `analysis/hh03/gen_decoder_table.py`).
 
+- As cargas de área da cidade não cabiam no limite do monitor de progresso (2026-12-24, issue 10, "HALT" depois da barreira
+  do North District). `8C1247EC` não é uma espera: é a volta do `strlen` (8C1247E8), chamado duas vezes a cada comparação
+  de nomes sem maiúsculas (8C0DD3A4) nas buscas lineares da carga (8C0193C4, 8C0ED028). O trabalho termina sozinho, mas o
+  tempo lógico só anda nas esperas e a parada vinha com 64 000 000 de pontos, número calibrado só com a primeira área.
+  Reproduzido no código da v0.14.0 com o roteiro do relato (`FACTORYAREA.AHF`, parada depois do VBlank 7473, o mesmo texto e
+  o mesmo PC). Janelas medidas sem parar: 79 692 753 (`FACTORYAREA.AHF`), 73 112 164 (`RACE.AHF`), 73 106 382 e 73 110 611
+  (cargas seguintes); 217 de 296 amostras da primeira estão no `strlen`. Correção: o trabalho do `strlen` elevado não conta
+  na janela (`TimeProvider::finite_work`; ciclos, pontos de controle e entregas iguais) e o limite passa a 256 000 000. O
+  laço que chama o `strlen` continua contando, então um laço preso ainda para (`hh15_laco_preso_que_chama_strlen_ainda_para`).
+  O texto da parada diz agora as chamadas prováveis, lidas da pilha do jogo. Não medido: as áreas ainda não visitadas.
 - O jogo usa YUV422 comprimido em VQ (2026-12-21, relato "Doesn't work past the first tunnel"): os cenários da mansão
   Stern, a área logo depois do primeiro túnel, têm três texturas 512x512 com TCW `580DECC4`, `580E0DC4` e `580E2EC4`
   (VQ, formato 3, twiddled). Nenhum decodificador do projeto lia YUV422 fora do modo linear, e o produto parava de

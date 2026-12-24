@@ -199,11 +199,15 @@ public:
     // ---- N2b-1: modo sombra. So observa; nada aqui muda a execucao. ----
     void progress(uint32_t thread, uint64_t polls, uint32_t pc) override {
         flushRepeats();
-        const uint64_t units = polls >= lastPolls_ ? polls - lastPolls_ : polls;  // contexto novo: recomeca
-        lastPolls_           = polls;
+        const uint64_t all = polls >= lastPolls_ ? polls - lastPolls_ : polls;  // contexto novo: recomeca
+        lastPolls_         = polls;
+        // o trabalho de folha finita sai da janela (finite_work); o que um tick no meio da folha ja contou sai no proximo
+        const uint64_t discount = std::min(all, finite_);
+        const uint64_t units    = all - discount;
+        finite_ -= discount;
         progress_->work(nt::ContextId{thread + 1}, units);
         if (thread < kMaxThreads && units) hot_[thread][pc] += units;  // lote desde o ultimo checkpoint, creditado ao PC dele
-        if (profile_ && thread < kMaxThreads && units) prof_[thread][pc] += units;  // HH_PROGRESSO_PCS (inventario P0)
+        if (profile_ && thread < kMaxThreads && all) prof_[thread][pc] += all;  // HH_PROGRESSO_PCS (inventario P0)
         if (progress_->stalls() != lastStalls_) {
             // D8 (modo sombra: aviso; no N2b-2, erro): a primeira falta, com o trabalho de cada
             // thread na janela e o ultimo PC dela (a que cruzou o limite nao e necessariamente a
@@ -244,6 +248,7 @@ public:
             lastStalls_ = progress_->stalls();
         }
     }
+    void finite_work(uint64_t polls) override { finite_ += polls; }
     void wait_point(uint32_t pc, uint32_t thread, uint64_t polls) override {
         if (skipWait_ && isVblankWait(pc)) {  // mutacao: espera nao declarada
             progress(thread, polls, pc);
@@ -260,6 +265,7 @@ public:
         const nt::ProgressReport r = progress_->at_wait(nt::ContextId{thread + 1}, nt::WaitId{pc});
         for (auto& h : hot_)
             if (!h.empty()) h.clear();  // a janela fechou
+        finite_ = 0;  // a janela fechou: o desconto e so dela
         ++decisions_[static_cast<size_t>(r.decision)];
         repeatPc_       = pc;
         repeatThread_   = thread;
@@ -430,6 +436,7 @@ private:
         progress_->at_wait(nt::ContextId{thread + 1}, nt::WaitId{pc});
         for (auto& h : hot_)
             if (!h.empty()) h.clear();
+        finite_ = 0;
         const uint64_t now    = clock_->now().ticks;
         uint64_t       target = kNoTarget;
         if (const auto n = display_.next_due()) target = n->ticks;
@@ -478,6 +485,7 @@ private:
         if (kRenderWaitPc) progress_->expect(nt::WaitId{kRenderWaitPc}, nt::EventKind::RenderDone);
         frameTotals_.clear();
         lastPolls_ = 0;
+        finite_    = 0;
         decisions_ = {};
         repeatPc_  = 0;
         repeats_   = 0;
@@ -621,6 +629,7 @@ private:
     nt::EventId                          vbIn_, vbOut_, render_, maple_, discEv_;
     std::unique_ptr<nt::ProgressMonitor> progress_;
     uint64_t                             stallUnits_ = 0, lastPolls_ = 0, lastStalls_ = 0;
+    uint64_t                             finite_ = 0;  // pontos de folha finita ainda nao descontados da janela
     static constexpr uint32_t            kMaxThreads = 16;
     std::unordered_map<uint32_t, uint64_t> hot_[kMaxThreads];  // por thread: trabalho da janela por PC (mensagem da D8)
     const bool profile_ = std::getenv("HH_PROGRESSO_PCS") != nullptr;  // diagnostico: perfil de trabalho por PC na execucao toda

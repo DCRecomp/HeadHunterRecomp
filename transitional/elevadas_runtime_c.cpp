@@ -7,6 +7,7 @@
 #include "elevacao.h"
 
 #include "cpu/sh4_mem.h"
+#include "cpu/time_hooks.h"
 
 namespace hh::transitional::elevacao {
 namespace {
@@ -24,6 +25,7 @@ void strlen_(Sh4Context* c) {
         cobrar(c, 1 + 3);
         ++n;
     }
+    time_provider().finite_work(n);  // issue 10: a busca de nomes na carga de uma area gasta 3/4 dos pontos aqui
     cobrar(c, 2);
     c->r[0] = c->r[5] = n;
     c->r[3]           = 0;
