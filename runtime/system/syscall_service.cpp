@@ -26,6 +26,9 @@ constexpr uint32_t kVecGdrom = 0x8C0000BC, kVecGdrom2 = 0x8C0000C0, kVecMisc = 0
 constexpr uint32_t kSysinfo = 0x8C001000, kRomfont = 0x8C001002, kFlashrom = 0x8C001004, kGdrom = 0x8C001006;
 constexpr uint32_t kMisc = 0x8C001008, kGdrom2 = 0x8C0010F0, kBootstrap = 0x8C008300;
 constexpr uint32_t kSysinfoData = 0x8C000068;
+// idioma: o 4o algarismo das propriedades de fabrica. O syCfgGetLanguage (f_8C15E6B8) so chega nele (f_8C15E716) quando a
+// configuracao do usuario esta em branco na flash (0x8C00007D = 0xFF), que e sempre o caso aqui.
+constexpr uint32_t kLanguageOffset = 11;
 
 constexpr uint32_t kFadOffset = 150;  // FAD = LBA + 150
 constexpr uint32_t kFlashP2 = 0x1C000, kFlashP2Size = 16u << 10;
@@ -49,6 +52,7 @@ struct State {
     uint32_t lastId = 0xFFFFFFFF, nextId = 1, command = 0;
     uint32_t params[4] = {}, result[4] = {};
     uint32_t headFad = 0;  // FAD logo depois do ultimo setor lido (canal Q do GETSCD)
+    uint8_t language = 0;
     std::array<uint8_t, kFlashP2Size> flash{};  // particao 2, volatil
     SyscallExitHook     exitHook = nullptr;
     SyscallServiceStats stats;
@@ -78,6 +82,7 @@ void sysinfo(Sh4Context* c) {
     switch (c->r[7]) {
     case 0:  // INIT: ID (fabrica 0x1A056, 8 bytes) e propriedades (0x1A000, 5 bytes); a area de fabrica e branca (0xFF)
         for (uint32_t i = 0; i < 24; ++i) sh4_write8(c, kSysinfoData + i, i < 13 ? 0xFF : 0);
+        if (g.language) sh4_write8(c, kSysinfoData + kLanguageOffset, uint8_t('0' + g.language));
         c->r[0] = 0;
         break;
     case 3:  // ID
@@ -258,10 +263,11 @@ void gdrom2(Sh4Context* c) { refuse(c, "GDROM2", kGdrom2, c->r[7]); }
 
 } // namespace
 
-void syscall_service_install(Sh4Context* c, const std::filesystem::path& data) {
+void syscall_service_install(Sh4Context* c, const std::filesystem::path& data, uint8_t language) {
     const SyscallExitHook hook = g.exitHook;
     g          = State{};
     g.exitHook = hook;
+    g.language = language;
     if (!data.empty()) {  // sem dados (testes): sem setores nem faixas; a leitura e o GETSCD sao erro explicito
         g.disc = std::make_unique<disc::RuntimeDisc>(data);
         for (const auto& t : g.disc->manifest().tracks)

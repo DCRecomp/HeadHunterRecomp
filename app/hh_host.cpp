@@ -321,7 +321,7 @@ HostResult host_run(const HostOptions& opt) {
         // original do --arquivos legado le setores pelo drive)
         if (opt.files == FileProvider::Legacy && opt.system == SystemProvider::Native)
             throw std::runtime_error("--arquivos legado le setores pelo drive simulado: exige --sistema hle");
-        if (opt.system == SystemProvider::Native) syscall_service_install(&c, opt.data);
+        if (opt.system == SystemProvider::Native) syscall_service_install(&c, opt.data, opt.language);
         else gdrom_set_disc(open_runtime_data(opt.data, {}));
         if (opt.files == FileProvider::Native) {
             // data\disc e o que o Builder extraiu do disco; nada de setor nem de disc_meta

@@ -62,8 +62,8 @@ controle pausa o jogo e abre o menu, que também tem a opção de sair.
 | Gatilhos L / R | Q / W | LT / RT |
 | Start | Enter | Start |
 
-- **Menu do jogo (F10):** modo de tela, V-Sync, resolução interna, teclas e botões do controle. O jogo fica em pausa enquanto
-  ele está aberto. Use setas, direcional ou mouse. Tudo vale na hora, menos a resolução interna, que vale na próxima abertura.
+- **Menu do jogo (F10):** modo de tela, V-Sync, resolução interna, idioma, teclas e botões do controle. O jogo fica em pausa enquanto
+  ele está aberto. Use setas, direcional ou mouse. Tudo vale na hora, menos a resolução interna e o idioma, que valem na próxima abertura.
 - **Trocar teclas e botões:** no menu, ou editando `controles.toml` na pasta do jogo (ali também dá para ligar duas teclas à
   mesma ação e mudar os analógicos). F5, F10 e ESC são do próprio programa. Exemplo:
   ```toml
@@ -78,6 +78,8 @@ controle pausa o jogo e abre o menu, que também tem a opção de sair.
 - **Tela cheia e V-Sync:** no menu, ou `--tela-cheia` / `--janela` e `--com-vsync` / `--sem-vsync`. O menu e o RecompLauncher
   gravam em `graficos.toml`; uma opção na linha de comando vence o arquivo, só naquela vez. Valem em qualquer resolução e
   combinam com as outras opções (no RecompLauncher: *Window mode* e *V-Sync*).
+- **Idioma do jogo:** inglês, alemão, francês ou espanhol, os textos que já vêm nos seus discos (as vozes são sempre em inglês).
+  No menu, ou `HeadHunter.exe --idioma de` (`en`, `de`, `fr`, `es`). Fica em `idioma.toml`; no RecompLauncher, *Game language*.
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
 ---
@@ -189,7 +191,7 @@ C++*, and optionally [FFmpeg](https://ffmpeg.org/download.html) on `PATH` (witho
 Download the Builder zip from [Releases](https://github.com/DCRecomp/HeadHunterRecomp/releases), run
 `HeadHunter-Recompiler.exe`, pick both discs and an output folder, then start `HeadHunter.exe`.
 
-Default keys: arrows = D-pad, I/J/K/L = analog stick, Z/X/A/S = A/B/X/Y, Q/W = L/R triggers, Enter = Start. Esc, F10 or Back on the controller opens the options menu.
+Default keys: arrows = D-pad, I/J/K/L = analog stick, Z/X/A/S = A/B/X/Y, Q/W = L/R triggers, Enter = Start. Esc, F10 or Back on the controller opens the options menu, where you can also change the game's text to German, French or Spanish.
 Saves go to `Documents\DC-Recomp\Head Hunter\saves`.
 
 Please play as far as you can, especially the disc 1 → disc 2 transition, and report problems in

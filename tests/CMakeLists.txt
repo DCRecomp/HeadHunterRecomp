@@ -277,6 +277,14 @@ if(HH_GENERATED_DIR)
   set_tests_properties(hh07_ordem PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200)
 endif()
 
+# HH19: idiomas do disco no menu do jogo (dados privados: HH_DATA_DIR; sem ele = SKIP).
+if(HH_GENERATED_DIR)
+  add_test(NAME hh19_idioma
+    COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/diff/hh19_idioma.py
+            $<TARGET_FILE:hh-run> ${PROJECT_SOURCE_DIR}/tools/dist/roteiros/newgame_area1.txt)
+  set_tests_properties(hh19_idioma PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 1200)
+endif()
+
 # HH08.4: portoes P1/P2 do provedor nativo de arquivos (legado x nativo no roteiro, com a
 # mutacao negativa; dados privados: HH_DATA_DIR; sem ele = SKIP).
 if(HH_GENERATED_DIR)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "settings_menu.h"
 
+#include "language_settings.h"
 #include "platform/input.h"
 #include "resolucao.h"
 
@@ -20,7 +21,7 @@ bool SettingsMenu::View::operator==(const View& o) const {
 
 std::vector<SettingsMenu::Entry> SettingsMenu::entries() const {
     if (page_ == Page::Main)
-        return {{Item::Continue}, {Item::Fullscreen}, {Item::Vsync}, {Item::Height}, {Item::Keyboard}, {Item::Gamepad}, {Item::Quit}};
+        return {{Item::Continue}, {Item::Fullscreen}, {Item::Vsync}, {Item::Height}, {Item::Language}, {Item::Keyboard}, {Item::Gamepad}, {Item::Quit}};
     std::vector<Entry> v;
     for (int i = 0; i < int(ActionMap::menu_actions(page_ == Page::Gamepad).size()); ++i) v.push_back({Item::Action, i});
     v.push_back({Item::Restore});
@@ -30,6 +31,7 @@ std::vector<SettingsMenu::Entry> SettingsMenu::entries() const {
 
 bool SettingsMenu::enabled(const Entry& e) const {
     if (e.item == Item::Height) return state.vulkan && !state.heightForced;
+    if (e.item == Item::Language) return !state.languageForced;
     if (e.item == Item::Keyboard || e.item == Item::Gamepad) return state.remap;
     return true;
 }
@@ -60,6 +62,11 @@ void SettingsMenu::adjust(const Entry& e, int dir) {
         result(act_.height(kInternalHeights[(i + dir + n) % n]));
         break;
     }
+    case Item::Language: {
+        const int n = int(std::size(kGameLanguages));
+        result(act_.language(uint32_t((int(state.nextLanguage) + dir + n) % n)));
+        break;
+    }
     default: break;
     }
 }
@@ -71,12 +78,13 @@ void SettingsMenu::activate(const Entry& e) {
     case Item::Continue: close(); break;
     case Item::Fullscreen:
     case Item::Vsync:
-    case Item::Height: adjust(e, 1); break;
+    case Item::Height:
+    case Item::Language: adjust(e, 1); break;
     case Item::Keyboard: go(Page::Keyboard, 0); break;
     case Item::Gamepad: go(Page::Gamepad, 0); break;
     case Item::Action: capture_ = pad ? Capture::Button : Capture::Key; break;
     case Item::Restore: result(act_.restore(pad)); break;
-    case Item::Back: go(Page::Main, pad ? 5 : 4); break;
+    case Item::Back: go(Page::Main, pad ? 6 : 5); break;
     case Item::Quit:
         if (confirmQuit_) act_.quit();
         else confirmQuit_ = true;
@@ -201,6 +209,11 @@ SettingsMenu::View SettingsMenu::view() const {
             r.value = size(state.vulkan ? state.nextHeight : 480);
             if (state.vulkan && state.nextHeight != state.height) r.value += tr(" (ao reabrir)", " (after restart)");
             break;
+        case Item::Language:
+            r.label = tr("Idioma do jogo", "Game language"), r.adjustable = true;
+            r.value = kGameLanguages[state.nextLanguage].name;
+            if (state.nextLanguage != state.language) r.value += tr(" (ao reabrir)", " (after restart)");
+            break;
         case Item::Keyboard: r.label = tr("Teclado...", "Keyboard..."); break;
         case Item::Gamepad: r.label = tr("Controle...", "Controller..."); break;
         case Item::Quit: r.label = tr("Sair para a área de trabalho", "Quit to desktop"); break;
@@ -220,14 +233,14 @@ SettingsMenu::View SettingsMenu::view() const {
 
     const Entry& e      = list[size_t(selected_)];
     const bool   forced = (e.item == Item::Fullscreen && state.fullscreenForced) || (e.item == Item::Vsync && state.vsyncForced) ||
-                        (e.item == Item::Height && state.heightForced);
+                        (e.item == Item::Height && state.heightForced) || (e.item == Item::Language && state.languageForced);
     if (!message_.empty()) v.help = message_, v.warning = true;
     else if (capture_ == Capture::Key) v.help = tr("Aperte a nova tecla. ESC cancela.", "Press the new key. ESC cancels.");
     else if (capture_ == Capture::Button) v.help = tr("Aperte o novo botão do controle. ESC cancela.", "Press the new controller button. ESC cancels.");
     else if (confirmQuit_)
         v.help = tr("O que não foi salvo no jogo será perdido. Confirme de novo para sair.",
                     "Progress not saved in the game will be lost. Select again to quit."), v.warning = true;
-    else if (forced && e.item == Item::Height)
+    else if (forced && (e.item == Item::Height || e.item == Item::Language))
         v.help = tr("Uma opção na abertura do jogo define este valor.", "A launch option sets this value.");
     else if (forced)
         v.help = tr("Uma opção na abertura do jogo define este valor. A troca vale até fechar.",
@@ -236,6 +249,10 @@ SettingsMenu::View SettingsMenu::view() const {
         case Item::Height:
             v.help = state.vulkan ? tr("Mais detalhe no 3D. Vale na próxima vez que abrir o jogo.", "More 3D detail. Applies the next time you start the game.")
                                   : tr("Precisa do render por Vulkan.", "Needs the Vulkan renderer.");
+            break;
+        case Item::Language:
+            v.help = tr("Textos e menus do disco. As vozes continuam em inglês. Vale na próxima vez que abrir o jogo.",
+                        "Text and menus from the disc. Voices stay in English. Applies the next time you start the game.");
             break;
         case Item::Vsync: v.help = tr("Evita cortes na imagem. Não muda a velocidade do jogo.", "Prevents tearing. Doesn't change the game speed."); break;
         case Item::Keyboard:
