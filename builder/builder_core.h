@@ -146,6 +146,9 @@ void install_swap(const std::filesystem::path& stage, const std::filesystem::pat
 // Builder antigo (HH06-HH11), a marca .hh-builder e data\. O resto (saves, controles.toml, mods) e do usuario.
 bool is_package_file(const std::filesystem::path& relative);
 
+// HH19 (idiomas): os pacotes de kit\mods-padrao\<id>\mod.toml (so texto) vao para mods\<id> de `stage`. Devolve os ids.
+std::vector<std::string> install_default_mods(const std::filesystem::path& kitDir, const std::filesystem::path& stage);
+
 // Kit de fontes valido? Vazio = sim; senao, o que falta.
 std::string check_kit(const std::filesystem::path& kitDir, const std::filesystem::path& sdl3Dir);
 

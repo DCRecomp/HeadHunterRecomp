@@ -5,6 +5,8 @@
 #include "platform/input.h"
 #include "platform/toml_edit.h"
 #include "language_settings.h"
+#include "localization/locale.h"
+#include "menu_texts.h"
 #include "settings_menu.h"
 #include "video_settings.h"
 
@@ -175,7 +177,7 @@ HH_TEST(rebind_gamepad_writes_where_the_pad_reads) {
 
 HH_TEST(menu_navigation_and_values) {
     Owner        o;
-    SettingsMenu m(o.actions(), false);
+    SettingsMenu m(o.actions(), 0);
     o.menu = &m;
     m.nav(Nav::Down);
     HH_CHECK(!m.is_open() && m.view().rows.empty());
@@ -200,7 +202,7 @@ HH_TEST(menu_navigation_and_values) {
 
 HH_TEST(menu_disabled_and_forced_rows) {
     Owner        o;
-    SettingsMenu m(o.actions(), true);
+    SettingsMenu m(o.actions(), *find_game_language("pt-br"));
     o.menu         = &m;
     m.state.vulkan = m.state.remap = false;
     m.open();
@@ -220,14 +222,16 @@ HH_TEST(menu_disabled_and_forced_rows) {
 
 HH_TEST(menu_game_language_row) {
     Owner        o;
-    SettingsMenu m(o.actions(), false);
+    SettingsMenu m(o.actions(), 0);
     o.menu = &m;
     m.open();
     HH_CHECK(m.view().rows[4].value == "English");
     m.click(4);
     HH_CHECK(m.view().rows[4].value == "Deutsch (after restart)");
+    HH_CHECK(m.view().help.find("AI") == std::string::npos);
     m.nav(Nav::Left), m.nav(Nav::Left);
-    HH_CHECK((o.calls == V{"de", "en", "es"}) && m.view().rows[4].value == "Espa\xC3\xB1ol (after restart)");
+    HH_CHECK((o.calls == V{"de", "en", "zh"}) && m.view().rows[4].value == "\xE4\xB8\xAD\xE6\x96\x87 (after restart)");
+    HH_CHECK(m.view().help.find("translated by AI and not reviewed") != std::string::npos);  // so nos pacotes
     m.nav(Nav::Right);
     HH_CHECK(o.calls.back() == "en" && m.view().rows[4].value == "English");
     o.error = "disco";
@@ -237,6 +241,34 @@ HH_TEST(menu_game_language_row) {
     m.state.languageForced = true;
     m.click(4), m.nav(Nav::Right);
     HH_CHECK(o.calls.empty() && !m.view().rows[4].enabled);
+}
+
+HH_TEST(menu_texts_in_every_language) {
+    for (const auto& row : kMenuTexts)
+        for (const char* t : row) HH_CHECK(t && *t && native::localization::valid_utf8(t));
+    for (size_t l = 0; l < std::size(kGameLanguages); ++l) {
+        HH_CHECK(std::string(menu_text(MenuText::Button, l)).find("{}") != std::string::npos);
+        Owner        o;
+        SettingsMenu m(o.actions(), l);
+        o.menu = &m;
+        m.open();
+        HH_CHECK(m.view().title == menu_text(MenuText::Paused, l) && m.view().rows[0].label == menu_text(MenuText::Continue, l));
+        m.click(6);
+        HH_CHECK(m.view().title == menu_text(MenuText::Controller, l));
+        for (const auto& r : m.view().rows) HH_CHECK(!r.label.empty() && r.label.find("{}") == std::string::npos);
+        // cada idioma tem o texto dele, nao o do ingles
+        size_t same = 0;
+        for (const auto& row : kMenuTexts) same += l && std::string_view(row[l]) == row[0];
+        HH_CHECK(same <= 1);
+    }
+}
+
+HH_TEST(menu_language_from_system) {
+    HH_CHECK(language_for_locale("en") == 0u && language_for_locale("de") == 1u);
+    HH_CHECK(language_for_locale("pt") == find_game_language("pt-br") && language_for_locale("pt-PT") == find_game_language("pt-br"));
+    HH_CHECK(language_for_locale("zh_TW") == find_game_language("zh"));
+    for (const char* no : {"", "it", "p", "eng", "-"}) HH_CHECK(!language_for_locale(no));
+    HH_CHECK(game_language_codes("|") == "en|de|fr|es|pt-br|ru|ja|zh");
 }
 
 HH_TEST(game_language_file_and_recording) {
@@ -264,7 +296,7 @@ HH_TEST(game_language_file_and_recording) {
 
 HH_TEST(menu_quit_needs_confirmation) {
     Owner        o;
-    SettingsMenu m(o.actions(), false);
+    SettingsMenu m(o.actions(), 0);
     o.menu = &m;
     m.open();
     m.click(7);
@@ -277,7 +309,7 @@ HH_TEST(menu_quit_needs_confirmation) {
 
 HH_TEST(menu_capture) {
     Owner        o;
-    SettingsMenu m(o.actions(), false);
+    SettingsMenu m(o.actions(), 0);
     o.menu = &m;
     m.open();
     m.click(5);

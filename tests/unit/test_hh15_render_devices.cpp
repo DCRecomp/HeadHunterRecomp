@@ -10,6 +10,7 @@
 #include "render/vulkan/vk_device.h"
 #include "render_devices.h"
 
+#include <span>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,31 @@ HH_TEST(hh15_render_devices_produto_desenha_a_ir_do_list_sink) {
 
     rc::install_renderer(rc::Mode::Off);  // descarta
     HH_CHECK(!rc::draws_lists() && rc::renderer_stats().renders == 0 && rc::renderer_summary().empty());
+}
+
+// HH19: a pagina das letras novas de uma traducao (e uma troca HD) passa de 1024: o software a amostra no tamanho dela. O
+// que o rasterizador nao sabe repetir (nao potencia de dois) segue recusado.
+HH_TEST(hh19_software_desenha_textura_acima_de_1024) {
+    auto shot = [](uint32_t w, uint32_t h, std::vector<uint32_t>& image) {
+        std::vector<uint32_t> t(size_t(w) * h);
+        for (uint32_t y = 0; y < h; ++y)
+            for (uint32_t x = 0; x < w; ++x) t[size_t(y) * w + x] = 0xFF000000u | (x * 4 / w) * 0x400000u | (y * 4 / h) * 0x40u;
+        nr::soft::SoftwareDevice dev;
+        nr::TextureDesc          desc;
+        desc.width = w, desc.height = h;
+        const auto tex = dev.create_texture(desc, std::as_bytes(std::span<const uint32_t>(t)));
+        HH_CHECK(tex.ok());
+        km::ListFrame lf                    = triangle(false);
+        lf.cl.draws[0].state.texture        = tex.value();
+        for (auto& v : lf.cl.vertices) v.u = v.x / 32.f, v.v = v.y / 32.f, v.color = 0xFFFFFFFF;
+        uint32_t iw = 0, ih = 0;
+        return dev.submit(lf.cl).ok() && dev.read_frame(image, iw, ih).ok();
+    };
+    std::vector<uint32_t> small, big, wide, bad;
+    HH_CHECK(shot(256, 256, small) && shot(2048, 2048, big) && shot(4096, 512, wide));
+    HH_CHECK(small == big && small == wide);
+    HH_CHECK(small[2 * 32 + 2] != small[2 * 32 + 18] && small[2 * 32 + 2] != small[18 * 32 + 2]);
+    HH_CHECK(!shot(1536, 1024, bad) && !shot(4, 4, bad) && !shot(8192, 8, bad));
 }
 
 // Um pedido acima do que a GPU comporta (VulkanStats::max_internal_height) e reduzido: o Vulkan continua desenhando, em
