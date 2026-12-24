@@ -162,6 +162,26 @@ Atualizada em 2026-11-14 depois das decisões D-P1 e D-P2; detalhes em `docs/pla
 A HH16.0 e a HH16.1 podem andar em paralelo com a HH15.11 (são ferramentas de verificação, sem tocar no produto). Se a
 D-P1 escolher manter a ordem atual, a linha fica `HH15 inteira → HH16 → HH20 → HH19 → HH17 → HH18`.
 
+### 8.1 Mudança pedida pelo mantenedor em 2026-12-24
+
+Pedido, repassado pelo agente DCRecomp: concluir tudo o que não depende dele, "da remoção do legado, a remasterização",
+com "a tradução para vários idiomas, igual o blue stinger" e "Todos devem rodar com 60FPS", e deixar para o fim só a
+partida completa, jogada **uma vez**. Isso substitui a ordem da D-P1 (a gravação vinha **antes** da HH15.F) e autoriza
+começar a HH19. Ordem de trabalho:
+
+```
+relatos de jogadores → HH15.11+ → HH15.F → HH19 (idiomas, edições, 60 imagens por segundo) → HH20
+        → partes da HH17 e da HH18 sem campanha → prontidão (P4, guia, pacote) → [partida única, com a P3] → HH16.3 → HH16.G
+```
+
+As subetapas da HH19 que só leem a apresentação ou o sistema (idioma do jogo, legendas, menu) não esperam a HH15.F.
+
+- **Cobertura da HH15.F sem a gravação:** testes diferenciais por função e roteiros próprios. O que nenhum dos dois
+  exercitar fica listado função a função, sem ser dado como conferido, e só fecha com a partida.
+- **Risco em aberto (D-P6):** a rota de hoje executa 1 428 das 3 521 funções do jogo. Remover o substrato AOT antes da
+  partida põe no produto cerca de 2 800 funções que nunca foram comparadas com o original numa partida de verdade.
+- A sessão piloto (P3) passa para o mesmo dia da partida.
+
 ## 9. Decisões pendentes (D-P)
 
 | # | Pergunta | Recomendação | Motivo |
@@ -171,5 +191,6 @@ D-P1 escolher manter a ordem atual, a linha fica `HH15 inteira → HH16 → HH20
 | D-P3 | Na Remastered, os saves continuam os do jogo (sem sistema novo, como o N9.3 cancelado no BS)? | **sim** | fidelidade e contrato da gravação |
 | D-P4 | Incluir a HH20 (Linux) e onde | **incluir, antes da HH19.1** | instalador e interface nascem portáveis; após a HH15.F o bloqueador das fibras some |
 | D-P5 | Filmes no Linux: o Builder converte 4XM para H.264/AAC pelo Media Foundation do Windows. Manter H.264 (codificador do sistema) ou trocar o formato convertido para codec aberto nas duas plataformas | **decidir na HH20.L4 com medição** | política de licenças e patentes; a decisão D do HH12 (FFmpeg externo) continua |
+| D-P6 (2026-12-24) | O "fim do legado" antes da partida é (A) a simulação de hardware fora do produto, como no Blue Stinger e já concluída na HH15 parte 1, com a remoção do substrato AOT depois da partida e conferida por ela; ou (B) também o substrato AOT, antes da partida | **A** | em B a partida espera milhares de funções e serve de primeiro teste para a maioria delas; em A ela vira a prova de cada função removida depois |
 
 Nenhuma delas impede a HH15.11b, a HH15.11c–e, a HH16.0 e a HH16.1.

@@ -98,7 +98,13 @@ DataFileSystem::DataFileSystem(const fs::path& root, const fs::path& mods) {
         // recurso do jogo mora ali com esse nome; ignorada
         if (name.find('/') == std::string::npos && (name.rfind("LEIA-ME", 0) == 0 || name.rfind("README", 0) == 0))
             continue;
-        const auto it = index_.find(name);
+        auto it = index_.find(name);
+        // discos juntos: um mod so do disco 2 (_DISCO2/<caminho>) vale para um arquivo que e igual nos dois discos,
+        // e por isso nao tem variante propria na instalacao; o tamanho original e o do arquivo comum
+        constexpr std::string_view kDisc2 = "_DISCO2/";
+        if (it == index_.end() && name.rfind(kDisc2, 0) == 0 && index_.count("DISC/DISK1.ID") && index_.count("DISC/DISK2.ID"))
+            if (const auto common = index_.find(name.substr(kDisc2.size())); common != index_.end())
+                it = index_.emplace(name, Entry{common->second.path, common->second.size, name}).first;
         if (it == index_.end()) {
             problems.push_back(name + ": nao substitui nenhum recurso do jogo (confira o caminho e o nome)");
             continue;
