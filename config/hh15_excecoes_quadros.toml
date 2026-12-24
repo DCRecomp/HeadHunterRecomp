@@ -10,12 +10,13 @@ nome = "boot"
 estavel_de = 111
 estavel_ate = 117
 estavel_trocas = 4
-logico_de = 5
+logico_de = 9
 logico_ate = 15
-logico_trocas = 5
+logico_trocas = 4
 motivo = """Entrada do primeiro logo durante o trabalho do boot. No estavel o boot gasta cerca de 100 VBlanks de ciclos \
 estimados (cargas V90-V98 e o processamento depois delas) e o logo entra em V111; no logico a carga nao consome tempo \
-e ele entra em V5. As trocas sao amostras diferentes da mesma entrada; a primeira troca seguinte e comum."""
+e ele aparece em V9 (issue 10: com as duas passadas do quadro separadas, os 62 pixels soltos que apareciam em V5, antes \
+da entrada, deixaram de ser desenhados). As trocas sao amostras diferentes da mesma entrada; a primeira troca seguinte e comum."""
 
 [[trecho]]
 nome = "tela de carga"

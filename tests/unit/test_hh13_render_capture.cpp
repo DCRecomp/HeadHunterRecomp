@@ -552,6 +552,52 @@ HH_TEST(render_capture_vulkan_full_image_matches_software) {
              }
              s.endList();
          }},
+        // issue 10: as translucidas na ordem de submissao (o radar e o HUD). Na mistura fixa da GPU, o arredondamento de
+        // cada camada diferia do software (ate 9 niveis no jogo); as tres reprovam sem as listas por pixel
+        {"ordem_70_camadas", [](CaptureScene& s) {
+             s.reg(0x098, 1);
+             for (int i = 0; i < 70; ++i) {
+                 const float    z = 0.5f + float((i * 37) % 70) * 0.01f;
+                 const uint32_t c = (0x10u + uint32_t(i)) << 24 | uint32_t(i * 0x030507) & 0xFFFFFF;
+                 s.ta({0x82000002u, kIspAlways, (4u << 29) | (5u << 26) | (1u << 20) | 0x00800000u, 0});
+                 s.vtx(0, 0, z, 0, 0, c);
+                 s.vtx(32, 0, z, 0, 0, c ^ 0x00FFFFFF);
+                 s.vtx(0, 32, z, 0, 0, c);
+                 s.vtx(32, 32, z, 0, 0, c ^ 0x00FFFFFF, true);
+             }
+             s.endList();
+         }},
+        {"ordem_comparacoes", [](CaptureScene& s) {  // as 8 comparacoes, com e sem escrita, em planos que se cruzam
+             s.reg(0x098, 1);
+             s.ta({0x80000002u, kIspAlways, kTspOpaque, 0});
+             s.vtx(0, 0, 1, 0, 0, 0xFF405060);
+             s.vtx(32, 0, 1, 0, 0, 0xFF405060);
+             s.vtx(0, 32, 1, 0, 0, 0xFF405060, true);
+             s.endList();
+             for (int i = 0; i < 48; ++i) {
+                 const float    z = 0.6f + float((i * 29) % 16) * 0.05f, e = float((i * 5) % 7 - 3) * 0.1f;
+                 const uint32_t c = (0x30u + uint32_t(i) * 4) << 24 | uint32_t(i * 0x4F2B17) & 0xFFFFFF;
+                 s.ta({0x82000002u, uint32_t(i % 8) << 29 | uint32_t(i / 8 % 2) << 26, (4u << 29) | (5u << 26) | (1u << 20) | 0x00800000u, 0});
+                 s.vtx(0, 0, z, 0, 0, c);
+                 s.vtx(32, 0, i % 3 ? z + e : z, 0, 0, c);
+                 s.vtx(0, 32, i % 3 ? z - e : z, 0, 0, c);
+                 s.vtx(32, 32, z, 0, 0, c, true);
+             }
+             s.endList();
+         }},
+        {"ordem_140_camadas", [](CaptureScene& s) {  // o caminho da selecao repetida, com profundidade escrita
+             s.reg(0x098, 1);
+             for (int i = 0; i < 140; ++i) {
+                 const float    z = 0.5f + float((i * 37) % 140) * 0.005f;
+                 const uint32_t c = (0x08u + uint32_t(i)) << 24 | uint32_t(i * 0x030507) & 0xFFFFFF;
+                 s.ta({0x82000002u, i % 5 ? kIspAlways : 4u << 29, (4u << 29) | (5u << 26) | (1u << 20) | 0x00800000u, 0});
+                 s.vtx(0, 0, z, 0, 0, c);
+                 s.vtx(32, 0, z, 0, 0, c);
+                 s.vtx(0, 32, z, 0, 0, c);
+                 s.vtx(32, 32, z, 0, 0, c, true);
+             }
+             s.endList();
+         }},
     };
     for (const Case& c : cases) {
         // diagnostico: HH_TESTE_BMP=<pasta> grava software | Vulkan | diferenca de cada cena

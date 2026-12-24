@@ -175,6 +175,23 @@ std::vector<FidelityScene> fidelity_scenes() {
         s.probes.push_back({48, 32, first, 2});
         v.push_back(s);
     }
+    {  // a primeira passada na ordem de submissao escreve a profundidade que a segunda usa
+        auto s = base("duas_passadas_em_ordem", "a profundidade escrita pelas translucidas na ordem de submissao vale na passada "
+                                                "seguinte que a mantem",
+                      0xFF000000);
+        s.cl.frame.passes.count            = 2;
+        s.cl.frame.passes.pass[0].autosort = s.cl.frame.passes.pass[1].autosort = false;
+        quad(s, opaque(), 0, 64, 1, 1, red);
+        auto a = translucent();
+        a.depth = DepthTest::Greater, a.depth_write = true;
+        quad(s, a, 0, 32, 3, 3, 0x80000000 | rgb(blue));
+        auto b = a;
+        b.pass = 1;
+        quad(s, b, 0, 64, 2, 2, 0x80000000 | rgb(green));  // atras da azul; na frente da vermelha
+        s.probes.push_back({8, 32, blend_rgb(rgb(blue), rgb(red), 0x80), 2});
+        s.probes.push_back({48, 32, blend_rgb(rgb(green), rgb(red), 0x80), 2});
+        v.push_back(s);
+    }
     {  // punch-through: alfa >= ref passa; da frente para tras
         auto s = base("punch_through_limiar_e_ordem", "alfa >= PT_ALPHA_REF; frente para tras com >=, compare ignorado; "
                                                       "render_punch_through_alpha_ref, render_punch_through_front_to_back",

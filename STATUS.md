@@ -87,6 +87,11 @@ Atualizado em 2026-12-24. Este arquivo é a fonte autoritativa do checkpoint.
   referências privadas de quadros com radar mudam (`HH_AREA1_HASHES`, `HH15_PRODUTO_HASHES`). Aproximação: o quadro inteiro
   usa as passadas do primeiro tile (o jogo usa as mesmas em todos; se mudar, o log avisa). Não verificado: placa AMD, a
   fábrica (Dinofuel) e a comparação com a imagem de um console.
+- O radar no Vulkan saía com até 9 níveis de diferença do software (R4 do `hh13_render`): a mistura fixa da GPU não arredonda
+  cada camada como ele. As translúcidas na ordem de submissão passam agora pelas listas por pixel, como as ordenadas, e
+  `resolve.comp` faz a comparação e a escrita de profundidade de cada uma. Provas: `ordem_70_camadas`, `ordem_140_camadas` e
+  `ordem_comparacoes` iguais ao software bit a bit. Limite: uma passada em ordem seguida de outra que usa a profundidade dela
+  fica na mistura da GPU (`duas_passadas_em_ordem`; o jogo não faz isso). `tools/dev/gera_spirv.ps1` gera os shaders.
 - O som de ambiente virava um ronco alto que crescia e sumia (2026-12-24, issue 10, item 2; ocorre sem as mudanças do
   jogador). Dois defeitos do tocador nativo: (1) o anel de ADPCM longo aberto com LEA = tamanho - 1 tocava uma amostra a
   menos por volta, e o decodificador derivava; (2) o salto do ADPCM não era limitado a 0x7FFF. No roteiro do relato, entre

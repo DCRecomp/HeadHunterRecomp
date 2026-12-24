@@ -5,7 +5,8 @@
 // cor de deslocamento, use alpha, ignore texture alpha, color clamp, punch-through e recorte "fora".
 // Modos (flags bits 18-17): 0 opaco (escreve a cor quantizada), 1 punch-through (descarta abaixo do PT_ALPHA_REF),
 // 2 translucido na ordem de submissao (mistura do hardware), 3 autosort (so com AUTOSORT: o fragmento vai para a
-// lista do pixel; a mistura em ordem de 1/w e feita por resolve.comp).
+// lista do pixel; a mistura em ordem de 1/w e feita por resolve.comp). Com AUTOSORT e B_ORDERED em blend, o fragmento e
+// de uma lista na ordem de submissao: vai para a lista do pixel com o resultado da comparacao com a profundidade.
 //
 // MODO FIEL (F_EXACT, a resolucao original): cobertura, profundidade e atributos com as CONTAS do software, a partir
 // dos dados de cada triangulo (frame_prep: tri_data) e nao da interpolacao da GPU: funcoes de aresta no ponto de
@@ -206,7 +207,10 @@ void main() {
 #ifdef AUTOSORT
     const float zd = (pc.flags & F_RAW_DEPTH) != 0u ? z
                      : ((pc.flags & F_EXACT) != 0u ? clamp((z - pc.depthBias) * pc.depthScale, 0.0, 1.0) : gl_FragCoord.z);
-    if (!(zd >= subpassLoad(depthIn).r)) return;
+    const float dst = subpassLoad(depthIn).r;
+    uint blend = pc.blend;
+    if ((blend & 64u) != 0u) blend |= (zd < dst ? 0u : (zd == dst ? 1u : 2u)) << 11;  // B_ORDERED: decidido no resolve
+    else if (!(zd >= dst)) return;
     const uint i = atomicAdd(count, 1u);
     if (i >= capacity) {
         atomicAdd(overflow, 1u);
@@ -215,7 +219,7 @@ void main() {
     frags[i].c     = o;
     frags[i].z     = z;
     frags[i].seq   = fSeq;
-    frags[i].blend = pc.blend;
+    frags[i].blend = blend;
     frags[i].next  = atomicExchange(head[uint(p.y) * width + uint(p.x)], i);
 #else
     // modo fiel: a profundidade do software (1/w, deslocado e escalado como os vertices: a escala e potencia de 2)

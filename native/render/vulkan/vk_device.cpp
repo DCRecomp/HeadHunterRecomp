@@ -1011,7 +1011,8 @@ private:
         f_.vkCmdPipelineBarrier(cmd_, ss, ds, 0, 0, nullptr, 1, &b, 0, nullptr);
     }
 
-    Push push(const Batch& b, const FrameParams& fr, const Tex* tex) const {
+    // lists: um lote na ordem de submissao que vai para as listas por pixel (resolve.comp: B_ORDERED)
+    Push push(const Batch& b, const FrameParams& fr, const Tex* tex, bool lists) const {
         const DrawState& s = b.state;
         Push             p{};
         p.size[0] = float(w_), p.size[1] = float(h_), p.depthScale = prep_.depth_scale;
@@ -1045,6 +1046,7 @@ private:
         p.clip[0] = s.clip_x0, p.clip[1] = s.clip_y0, p.clip[2] = s.clip_x1, p.clip[3] = s.clip_y1;
         p.ptRef   = uint32_t(std::lround(fr.punch_through_ref * 255));
         p.blend   = (uint32_t(s.src) << 3) | uint32_t(s.dst);
+        if (lists) p.blend |= 64u | uint32_t(s.depth) << 7 | uint32_t(s.depth_write) << 10;
         p.clampMin = fr.clamp_min, p.clampMax = fr.clamp_max;
         p.depthBias = prep_.depth_bias;
         p.invScale  = 1.f / scale_;
@@ -1116,9 +1118,17 @@ private:
         size_t next = 0;
         for (uint32_t pass = 0; pass < fr.passes.count; ++pass) {
         const size_t begin = next;
-        bool         sorted = false;
-        while (next < prep_.batches.size() && prep_.batches[next].state.pass == pass)
-            sorted = sorted || prep_.batches[next].mode == PassMode::TranslucentAutosort, ++next;
+        bool         sorted = false, ordered = false;
+        while (next < prep_.batches.size() && prep_.batches[next].state.pass == pass) {
+            sorted  = sorted || prep_.batches[next].mode == PassMode::TranslucentAutosort;
+            ordered = ordered || prep_.batches[next].mode == PassMode::TranslucentOrdered, ++next;
+        }
+        // As translucidas na ordem de submissao tambem passam pelas listas: a mistura fixa da GPU nao arredonda como o
+        // software (o radar do jogo saia com ate 9 niveis de diferenca). O resolve nao devolve a profundidade que elas
+        // escrevem: quando a passada seguinte a usa, fica a mistura da GPU (o jogo nao faz isso).
+        const bool lists = ordered && !sorted &&
+                           (next == prep_.batches.size() || !fr.passes.pass[prep_.batches[next].state.pass].keep_depth);
+        sorted = sorted || lists;
         if (pass && begin == next) continue;  // sem desenhos (a primeira sempre limpa o quadro)
         if (pass && sorted && resolvedBefore) {  // listas por pixel vazias de novo (os fragmentos continuam do contador)
             bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
@@ -1136,8 +1146,10 @@ private:
         }
         bool second = false;
         for (size_t bi = begin; bi < next; ++bi) {
-            const Batch& b = prep_.batches[bi];
-            if (b.mode == PassMode::TranslucentAutosort && !second) {
+            const Batch&   b      = prep_.batches[bi];
+            const bool     toList = lists && b.mode == PassMode::TranslucentOrdered;
+            const PassMode mode   = toList ? PassMode::TranslucentAutosort : b.mode;
+            if (mode == PassMode::TranslucentAutosort && !second) {
                 f_.vkCmdNextSubpass(cmd_, VK_SUBPASS_CONTENTS_INLINE), second = true, bound = VK_NULL_HANDLE;
             }
             const Tex* tex = nullptr;
@@ -1145,7 +1157,7 @@ private:
                 auto it = texs_.find(b.state.texture.value);
                 if (it != texs_.end() && it->second.ready) tex = &it->second;
             }
-            VkPipeline p = pipeline(b.mode, b.state);
+            VkPipeline p = pipeline(mode, b.state);
             if (!p) return fail("pipeline");  // o buffer de comandos e recomecado (reset) no proximo quadro
             if (p != bound) f_.vkCmdBindPipeline(cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS, p), bound = p;
             VkRect2D sc{{0, 0}, {w_, h_}};
@@ -1160,7 +1172,7 @@ private:
             f_.vkCmdSetScissor(cmd_, 0, 1, &sc);
             const VkDescriptorSet set = tex ? tex->set : dummy_.set;
             f_.vkCmdBindDescriptorSets(cmd_, VK_PIPELINE_BIND_POINT_GRAPHICS, gfxLayout_, 0, 1, &set, 0, nullptr);
-            const Push pc = push(b, fr, tex);
+            const Push pc = push(b, fr, tex, toList);
             f_.vkCmdPushConstants(cmd_, gfxLayout_, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, &pc);
             f_.vkCmdDraw(cmd_, b.count, 1, b.first, 0);
         }
