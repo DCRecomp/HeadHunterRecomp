@@ -486,10 +486,16 @@ if(HH_GENERATED_DIR AND HH_BUILD_WINDOW)
   set_tests_properties(hh16_reproducao PROPERTIES LABELS campanha)
 endif()
 
+# HH19 (idiomas): pacotes de mods, textos do jogo e codigos das letras, com textos sinteticos
+add_executable(hh_hh19_idiomas_tests unit/main.cpp unit/test_hh19_idiomas.cpp)
+target_include_directories(hh_hh19_idiomas_tests PRIVATE unit)
+target_link_libraries(hh_hh19_idiomas_tests PRIVATE hh_native_localization)
+add_test(NAME hh_hh19_idiomas_tests COMMAND hh_hh19_idiomas_tests)
+
 # Menu do jogo (F10/ESC): modelo, graficos.toml e troca de botoes no controles.toml.
 add_executable(hh_menu_tests unit/main.cpp unit/test_menu.cpp)
 target_include_directories(hh_menu_tests PRIVATE unit)
-target_link_libraries(hh_menu_tests PRIVATE hh_menu)
+target_link_libraries(hh_menu_tests PRIVATE hh_menu hh_native_localization)
 add_test(NAME hh_menu_tests COMMAND hh_menu_tests)
 if(TARGET HeadHunter)  # os eventos do SDL no menu, sem tela
   add_executable(hh_menu_window_tests unit/main.cpp unit/test_menu_window.cpp ${PROJECT_SOURCE_DIR}/app/menu_window.cpp)

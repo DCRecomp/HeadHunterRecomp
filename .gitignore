@@ -22,6 +22,8 @@ tmp_run/
 *.dll
 *.exe
 *.app
+# traducoes dos textos do jogo (derivadas do jogo): so locais; o Builder as leva (mods-padrao/README.md). Nao versionar.
+/mods-padrao/*/
 # icone feito da tela de titulo da copia do proprio usuario (tools/dev/gerar_icone.py --titulo): arte do jogo, so uso
 # local. Nao versionar.
 /icone-local/

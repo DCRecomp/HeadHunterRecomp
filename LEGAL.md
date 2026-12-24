@@ -9,6 +9,10 @@ Este projeto transforma cópias dos discos de **Head Hunter** fornecidas pelo pr
 - executáveis, assets, áudio, vídeo, modelos ou texturas extraídos;
 - `icone-local/`: ícone feito da tela de título da cópia do próprio usuário. Vale só para builds locais; um executável que o embuta não se publica (a distribuição publicável leva o desenho original de `app/res/`);
 - `game-data/`, `generated/`, `analysis/`, `snapshots/`, `reviews/`, saves e dumps;
+- traduções dos textos do jogo (`mods-padrao/<pacote>/`): são texto derivado do jogo e ficam fora do repositório. Seguem a
+  decisão do mantenedor no Blue Stinger (2026-11-12); em 2026-12-24 ele pediu as traduções "igual o blue stinger". Vão só no ZIP do Builder das
+  releases, com o texto traduzido e um hash no lugar do original, sem áudio, imagem nem dados do disco. Antes de publicar um
+  commit: `tools/dev/varre_publicacao.py`;
 - trechos de pseudocódigo ou relatórios que reproduzam quantidade substancial de código proprietário.
 
 Configurações versionadas podem conter somente metadados necessários: produto, versão, região, tamanhos, hashes, endereços, nomes simbólicos inferidos e contratos descritos em linguagem própria.

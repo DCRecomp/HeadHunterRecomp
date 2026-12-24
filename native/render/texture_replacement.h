@@ -51,6 +51,8 @@ class ITextureReplacements {
 public:
     virtual ~ITextureReplacements() = default;
     virtual const ReplacementTexture* find(const TextureId& id) = 0;
+    // o mesmo, com os texels originais (HH19: uma substituicao feita a partir deles, como as fontes com letras novas)
+    virtual const ReplacementTexture* find(const TextureId& id, std::span<const uint32_t> /*argb*/) { return find(id); }
 };
 
 } // namespace hh::native::render

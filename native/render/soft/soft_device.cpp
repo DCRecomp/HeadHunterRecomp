@@ -6,6 +6,7 @@
 
 #include "render/render_ir.h"
 
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -141,11 +142,12 @@ Result<void> SoftwareDevice::submit(const CommandList& cl) {
             const auto it = texs_.find(d.state.texture.value);
             if (it == texs_.end()) return Error::InvalidHandle;  // nunca um desenho sem a textura dele
             tw = it->second.width, th = it->second.height;
-            // o software amostra no tamanho original (o TSP): uma textura de outro tamanho (HD) e so do Vulkan
-            if ((8u << log2_size(tw)) != tw || (8u << log2_size(th)) != th) return Error::Unsupported;
+            // o rasterizador repete a textura por mascara: so potencias de dois a partir de 8 (letras novas e HD chegam a 4096)
+            if (tw < 8 || th < 8 || tw > 4096 || th > 4096 || !std::has_single_bit(tw) || !std::has_single_bit(th)) return Error::Unsupported;
         }
         Tri base     = tri_state(d.state, 0, tw, th);
         base.texture = d.state.texture.value;
+        if (tw > 1024 || th > 1024) base.texWidth = tw, base.texHeight = th;
         for (uint32_t k = 0; k + 3 <= d.vertex_count; ++k) {
             Tri t = base;
             for (uint32_t i = 0; i < 3; ++i) t.v[i] = tri_vertex(cl.vertices[d.first_vertex + k + i]);

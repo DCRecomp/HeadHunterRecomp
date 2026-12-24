@@ -172,7 +172,7 @@ bool Devices::texture_handle(const TextureKey& k, nr::TextureHandle& out) {
     uint32_t                     tw = k.width, th = k.height;
     if (g_replacements) {
         const nr::TextureId id = nr::texture_id(k.width, k.height, argb_);
-        if (const nr::ReplacementTexture* r = g_replacements->find(id)) {
+        if (const nr::ReplacementTexture* r = g_replacements->find(id, argb_)) {
             if (nr::replacement_compatible(id, *r)) texels = &r->argb, tw = r->width, th = r->height, ++st.tex_replaced;
             else ++st.tex_replace_rejected;
         }
@@ -309,7 +309,7 @@ bool Devices::soft_texture(const TextureKey& k, nr::TextureHandle& out) {
     src_.bytes(k, raw_);
     SoftTex& e = softTex_[{k.tcw, k.width, k.height, k.stride}];
     e.used     = st.renders;
-    if (e.handle && e.raw == raw_) {
+    if (e.handle && e.raw == raw_ && e.provider == g_replacements) {
         out = e.handle;
         return true;
     }
@@ -322,16 +322,25 @@ bool Devices::soft_texture(const TextureKey& k, nr::TextureHandle& out) {
         return m && std::strcmp(m, "textura") == 0;
     }();
     if (mutate && !argb_.empty()) argb_[0] ^= 0x00FFFFFF;
-    const auto bytes = std::as_bytes(std::span<const uint32_t>(argb_));
+    const std::vector<uint32_t>* texels = &argb_;
+    uint32_t                     tw = k.width, th = k.height;
+    if (g_replacements) {
+        const nr::TextureId id = nr::texture_id(k.width, k.height, argb_);
+        if (const nr::ReplacementTexture* r = g_replacements->find(id, argb_); r && nr::replacement_compatible(id, *r))
+            texels = &r->argb, tw = r->width, th = r->height;
+    }
+    const auto bytes = std::as_bytes(std::span<const uint32_t>(*texels));
+    if (e.handle && (e.w != tw || e.h != th)) soft_->destroy_texture(e.handle), e.handle = {};
     if (e.handle) {
         if (!soft_->update_texture(e.handle, bytes)) return false;
     } else {
         nr::TextureDesc d;
-        d.width = k.width, d.height = k.height;
+        d.width = tw, d.height = th;
         auto r = soft_->create_texture(d, bytes);
         if (!r) return false;
         e.handle = r.value();
     }
+    e.w = tw, e.h = th, e.provider = g_replacements;
     e.raw = raw_;
     ++st.soft_tex_uploads;
     out = e.handle;

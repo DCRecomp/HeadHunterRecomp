@@ -78,8 +78,12 @@ controle pausa o jogo e abre o menu, que também tem a opção de sair.
 - **Tela cheia e V-Sync:** no menu, ou `--tela-cheia` / `--janela` e `--com-vsync` / `--sem-vsync`. O menu e o RecompLauncher
   gravam em `graficos.toml`; uma opção na linha de comando vence o arquivo, só naquela vez. Valem em qualquer resolução e
   combinam com as outras opções (no RecompLauncher: *Window mode* e *V-Sync*).
-- **Idioma do jogo:** inglês, alemão, francês ou espanhol, os textos que já vêm nos seus discos (as vozes são sempre em inglês).
-  No menu, ou `HeadHunter.exe --idioma de` (`en`, `de`, `fr`, `es`). Fica em `idioma.toml`; no RecompLauncher, *Game language*.
+- **Idioma do jogo:** inglês, alemão, francês e espanhol vêm nos seus discos. Português do Brasil, russo, japonês e chinês
+  simplificado vêm com o Builder e foram **traduzidos por IA, sem revisão de falante nativo**. As vozes são sempre em inglês, e
+  os textos que são imagem (placas, partes do painel) não mudam. No menu, ou `HeadHunter.exe --idioma pt-br` (`en`, `de`, `fr`,
+  `es`, `pt-br`, `ru`, `ja`, `zh`). Fica em `idioma.toml`; no RecompLauncher, *Game language*. O menu do programa usa o mesmo
+  idioma; sem escolha, o do Windows.
+  Os quatro idiomas traduzidos entram depois da v0.15.0: ela só tem os do disco.
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
 ---
@@ -106,7 +110,8 @@ O que mais ajuda agora:
   do menu do jogo. Quem jogava em 4K precisa escolher de novo.
 - Os testes foram feitos só numa NVIDIA RTX 5080. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
 - O menu ainda não tem proporção 16:9 (o jogo é 4:3) nem limite de FPS (o jogo roda sempre a 59,94).
-- Português, russo, japonês e chinês ainda não existem: o idioma só escolhe entre os textos que já vêm nos discos.
+- **Traduções:** o alemão, o francês e o espanhol do disco têm avisos que passam da borda da tela, como no original. Achou um erro
+  numa das traduções por IA? Abra uma issue com uma captura da tela.
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
 - Só Windows por enquanto.
 
@@ -149,7 +154,8 @@ ser distribuídos.
 | Código do jogo passando para C++ nativo legível (sem a "máquina SH-4" por baixo) | em andamento |
 | Campanha completa verificada nos dois discos | em andamento: precisa ser jogada e gravada |
 | Linux | planejado |
-| Edição *Remastered* (menu de configurações, widescreen, idiomas, texturas HD) | planejado |
+| Menu de configurações e oito idiomas nos textos (quatro do disco e quatro traduzidos por IA, sem revisão) | pronto |
+| Edição *Remastered* (widescreen, 60 imagens por segundo, texturas HD) | planejado |
 | Trocar arquivos do jogo e filmes por versões suas (`mods\assets`, `mods\video`; guia em `docs/MODS.md`) | pronto |
 | API de mods e projeto C++ editável | planejado |
 | Versão 1.0 | planejado |

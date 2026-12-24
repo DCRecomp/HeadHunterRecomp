@@ -84,6 +84,31 @@ HH_TEST(hh18_swap_from_old_builder_keeps_user_files_only) {
     fs::remove_all(root, ec);
 }
 
+// HH19: as traducoes do kit entram em mods\\<id>, fazem parte do pacote e nao tocam nos mods do usuario.
+HH_TEST(hh19_builder_installs_default_mods) {
+    const fs::path root = freshDir("mods_padrao"), kit = root / L"kit", dest = root / L"HeadHunter", stage = root / L"stage";
+    HH_CHECK(install_default_mods(kit, stage).empty() && !fs::exists(stage));  // kit sem traducoes
+    put(kit / L"mods-padrao" / L"README.md", "x");
+    put(kit / L"mods-padrao" / L"sem-toml" / L"a.txt", "x");
+    put(kit / L"mods-padrao" / L"textos-b" / L"mod.toml", "novo");
+    put(kit / L"mods-padrao" / L"textos-b" / L"textos" / L"ru.tsv", "texto");
+    put(kit / L"mods-padrao" / L"textos-a" / L"mod.toml", "x");
+    HH_CHECK((install_default_mods(kit, stage) == std::vector<std::string>{"textos-a", "textos-b"}));
+    HH_CHECK(!fs::exists(stage / L"mods" / L"sem-toml") && !fs::exists(stage / L"mods" / L"README.md"));
+    put(stage / L"HeadHunter.exe", "exe");
+    put(dest / L"HeadHunter.exe", "exe antigo");
+    put(dest / L"mods" / L"meu" / L"mod.toml", "do usuario");
+    install_swap(stage, dest, is_package_file);
+    HH_CHECK(get(dest / L"mods" / L"textos-b" / L"textos" / L"ru.tsv") == "texto");
+    HH_CHECK(get(dest / L"mods" / L"meu" / L"mod.toml") == "do usuario");
+    // a versao nova sem o pacote o remove; o mod do usuario fica
+    put(stage / L"HeadHunter.exe", "exe 2");
+    install_swap(stage, dest, is_package_file);
+    HH_CHECK(!fs::exists(dest / L"mods" / L"textos-b" / L"mod.toml") && get(dest / L"mods" / L"meu" / L"mod.toml") == "do usuario");
+    std::error_code ec;
+    fs::remove_all(root, ec);
+}
+
 // O jogo instalado sem os filmes tem de avisar o jogador, com o que falta (antes so ia para o builder.log).
 HH_TEST(builder_warns_when_movies_are_skipped) {
     Result r;

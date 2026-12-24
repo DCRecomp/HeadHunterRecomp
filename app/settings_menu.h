@@ -9,6 +9,8 @@
 
 namespace hh {
 
+enum class MenuText;  // menu_texts.h
+
 class SettingsMenu {
 public:
     // O que o menu mostra; o dono le de volta depois de cada acao.
@@ -48,7 +50,8 @@ public:
         bool             operator==(const View&) const;
     };
 
-    SettingsMenu(Actions a, bool portuguese) : act_(std::move(a)), pt_(portuguese) {}
+    // `text`: idioma dos textos do proprio menu (indice em kGameLanguages)
+    SettingsMenu(Actions a, size_t text) : act_(std::move(a)), text_(text) {}
 
     State state;
 
@@ -75,12 +78,13 @@ private:
     void               adjust(const Entry& e, int dir);
     void               activate(const Entry& e);
     void               result(const std::string& error);
-    const char*        tr(const char* pt, const char* en) const { return pt_ ? pt : en; }
+    std::string        tr(MenuText t) const;
     std::string        action_label(const std::string& a) const;
     std::string        control_label(const std::string& c) const;
 
     Actions     act_;
-    bool        pt_ = false, open_ = false, confirmQuit_ = false;
+    size_t      text_ = 0;
+    bool        open_ = false, confirmQuit_ = false;
     Page        page_     = Page::Main;
     int         selected_ = 0;
     Capture     capture_  = Capture::None;

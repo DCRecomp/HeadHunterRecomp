@@ -212,6 +212,8 @@ private:
         nr::TextureHandle    handle;
         std::vector<uint8_t> raw;
         uint64_t             used = 0;
+        uint32_t             w = 0, h = 0;
+        const void*          provider = nullptr;
     };
     std::map<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t>, SoftTex> softTex_;
 };

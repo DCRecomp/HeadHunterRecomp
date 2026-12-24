@@ -210,7 +210,8 @@ class Perfil(unittest.TestCase):
     def test_idiomas_sao_os_do_menu_do_jogo(self):
         hdr = Path(ROOT, 'app', 'language_settings.h').read_text(encoding='utf-8')
         self.assertIn('kLanguageFile = L"idioma.toml"', hdr)
-        codigos = re.findall(r'\{"([a-z]{2})", "', hdr)
+        codigos = re.findall(r'^    \{"([a-z-]+)", "', hdr, re.M)
+        self.assertEqual(len(codigos), 8)
         s, = [s for s in self.p['settings'] if s['in'] == 'language']
         self.assertEqual([c['set'] for c in s['choices']], [{'jogo': c} for c in codigos])
         self.assertEqual(s['defaults'], {'jogo': 'en'})
