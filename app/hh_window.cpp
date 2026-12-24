@@ -351,7 +351,7 @@ int main(int argc, char** argv) {
                                  "[--tempo legado|nativo|experimental] [--controles legado|nativo] [--saves legado|nativo] "
                                  "[--saves-pasta <pasta> | --saves-portatil] [--video legado|nativo] [--audio legado|nativo] [--render software|nativo] "
                                  "[--resolucao 480|720|960|1080|1440|2160] [--tela-cheia | --janela] [--com-vsync | --sem-vsync] "
-                                 "[--idioma en|de|fr|es] [--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
+                                 "[--idioma en|de|fr|es|pt-br|ru|ja|zh] [--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
                                  "[--estado <arquivo> [--estado-cada K]] [--relatorios-pasta <pasta>]\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-exportar <pasta>\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-importar <arquivo.vms> "
@@ -468,6 +468,8 @@ int main(int argc, char** argv) {
     }
     const size_t languageIndex = language.value_or(0);
     opt.language               = hh::kGameLanguages[languageIndex].console;
+    opt.translation            = hh::kGameLanguages[languageIndex].pack;
+    if (language) opt.textLanguage = hh::language_tag(hh::kGameLanguages[languageIndex]);
     if (languageIndex) std::fprintf(stderr, "[idioma] textos do jogo: %s\n", hh::kGameLanguages[languageIndex].code);
     opt.videoAudio = !headless;  // HH12: audio dos filmes nativos so com a janela (headless: saida nula)
     opt.audioDevice = !headless;
@@ -772,6 +774,7 @@ int main(int argc, char** argv) {
             else if (keys) keys->releaseAll();
             pause.set(on);
         };
+        mo.language = language;  // o escolhido no jogo; sem escolha, o do sistema
         hh::MenuWindow menu(mo);  // copia: inUse usa mo.actions depois
         menuPtr      = &menu;
         menu.menu().state = {.fullscreen = fullscreen, .vsync = vsync, .height = opt.internalHeight,

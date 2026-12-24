@@ -86,14 +86,18 @@
     {
       "id": "game-language",
       "label": "Game language",
-      "help": "Text and menus from your discs. Voices stay in English. Also in the game's menu (F10).",
+      "help": "Text and menus. Voices stay in English. Portuguese, Russian, Japanese and Chinese were translated by AI and not reviewed yet. Also in the game's menu (F10).",
       "group": "Language",
       "in": "language",
       "choices": [
         { "label": "English", "set": { "jogo": "en" } },
         { "label": "Deutsch", "set": { "jogo": "de" } },
         { "label": "Français", "set": { "jogo": "fr" } },
-        { "label": "Español", "set": { "jogo": "es" } }
+        { "label": "Español", "set": { "jogo": "es" } },
+        { "label": "Português (Brasil)", "set": { "jogo": "pt-br" } },
+        { "label": "Русский", "set": { "jogo": "ru" } },
+        { "label": "日本語", "set": { "jogo": "ja" } },
+        { "label": "中文", "set": { "jogo": "zh" } }
       ],
       "defaults": { "jogo": "en" }
     }

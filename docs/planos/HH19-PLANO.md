@@ -222,6 +222,12 @@ Frentes de trabalho, da menor para a maior:
 Ferramentas: exportar a lista de falas e textos para o tradutor, sem distribuir conteúdo do jogo, e validar um pacote antes
 de instalar. O contrato fica nesta etapa; a API geral de mods e o editor ficam na HH17.
 
+**Estado em 2026-12-24:** frentes 1 e 3 entregues com pacotes de texto (`textos/<idioma>.tsv` por hash da frase, formato em
+`docs/MODS.md`) em pt-BR, russo, japonês e chinês, e as legendas de filmes de mods seguem o idioma escolhido. Diferenças do
+desenho acima: a letra que falta entra numa página nova da própria fonte do jogo, então os alfabetos não latinos valem também nos
+menus; não há `conteudo` no `mod.toml`; textos e dublagem ainda não são escolhas separadas. Frentes 2, 4, 5 e 6 (legendas de
+falas que o jogo não legenda, e dublagem) não começaram. Provas: `docs/relatorios/HH19-RELATORIO.md`.
+
 ### 5.7 Ordem de trabalho e validação
 
 1. Levantamento do idioma (5.4), que define o escopo da página Idioma.

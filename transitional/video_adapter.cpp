@@ -9,13 +9,16 @@
 #include "gdfs_adapter.h"
 #include "hh_extract/hash.hpp"
 #include "guest_abi.h"
+#include "localization/locale.h"
 #include "mods/mod_api.h"
 #include "pvr/holly_intc.h"
+#include "traducao_adapter.h"
 #include "video/movie_catalog.h"
 #include "video/movie_playback.h"
 #include "video/subtitles.h"
 
 #include <algorithm>
+#include <cctype>
 #include <deque>
 #include <fstream>
 #include <cstdio>
@@ -97,8 +100,8 @@ std::vector<nv::SubtitleCue> readGameSubtitles(const GuestMemory& mem, int64_t m
         if (!text || !next || !secs) break;  // fora da RAM: lista invalida, para aqui
         std::wstring line;
         if (const auto s = mem.cstring(*text, 512))
-            for (char ch : *s)
-                if (ch != '\r' && ch != '\n') line += wchar_t(static_cast<unsigned char>(ch));
+            for (wchar_t ch : traducao::decode(*s))
+                if (ch != L'\r' && ch != L'\n') line += ch;
         if (*secs != 0 || cues.empty()) {
             if (!cues.empty()) cues.back().end100ns = int64_t(*secs) * 10'000'000;
             cues.push_back({int64_t(*secs) * 10'000'000, movieEnd100ns, line});
@@ -124,13 +127,21 @@ std::string fileSha256(const std::filesystem::path& p) {
     return sha.hexdigest();
 }
 
-// Legendas de um mod (catalogo): pt-br, depois pt e en, senao a primeira por nome. Vazio se o mod nao tem legendas.
+// Legendas de um mod (catalogo): o idioma escolhido e o recuo dele, depois pt-br, pt, en, senao a primeira por nome. Vazio se o mod nao tem legendas.
 std::vector<nv::SubtitleCue> modSubtitles(const nv::MovieEntry& e) {
     std::vector<nv::SubtitleCue> cues;
     if (e.subtitles.empty()) return cues;
     const std::filesystem::path* f = &e.subtitles.begin()->second;
-    for (const char* lang : {"en", "pt", "pt-br"})
-        if (const auto it = e.subtitles.find(lang); it != e.subtitles.end()) f = &it->second;
+    std::vector<std::string> order = native::localization::language_fallback(st().o.language);
+    if (!order.empty()) order.push_back("en");  // sem legenda no idioma escolhido: o ingles, como nos textos
+    for (const char* lang : {"pt-br", "pt", "en"}) order.push_back(lang);
+    for (std::string lang : order) {
+        std::transform(lang.begin(), lang.end(), lang.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+        if (const auto it = e.subtitles.find(lang); it != e.subtitles.end()) {
+            f = &it->second;
+            break;
+        }
+    }
     std::string err;
     std::vector<std::string> warn;
     if (!nv::load_subtitles(*f, cues, &err, &warn))

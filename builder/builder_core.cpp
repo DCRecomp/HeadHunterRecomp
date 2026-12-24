@@ -334,6 +334,21 @@ bool is_package_file(const fs::path& rel) {
     return std::distance(rel.begin(), rel.end()) == 1 && ieq(ext, L".dll");
 }
 
+std::vector<std::string> install_default_mods(const fs::path& kit, const fs::path& stage) {
+    std::vector<std::string> ids;
+    std::error_code          ec;
+    if (!fs::is_directory(kit / L"mods-padrao", ec)) return ids;
+    for (const auto& e : fs::directory_iterator(kit / L"mods-padrao")) {
+        if (!e.is_directory() || !fs::is_regular_file(e.path() / L"mod.toml", ec)) continue;
+        const fs::path to = stage / L"mods" / e.path().filename();
+        fs::create_directories(to);
+        fs::copy(e.path(), to, fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+        ids.push_back(path_text(e.path().filename()));
+    }
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+
 std::string check_kit(const fs::path& kit, const fs::path& sdl3) {
     std::error_code ec;
     for (const wchar_t* f : {L"CMakeLists.txt", L"LICENSE", L"VERSION", L"config/headhunter.toml", L"app/CMakeLists.txt",
@@ -1041,6 +1056,8 @@ Result build(const Request& req, const Callbacks& cb) {
             fs::copy(kit / L"mods" / L"assets", stage / L"mods" / L"assets", fs::copy_options::recursive);
             log("mods de arquivos copiados para o pacote");
         }
+        // HH19: traducoes que acompanham o Builder (mods-padrao; fora do git, ver mods-padrao/README.md)
+        for (const std::string& id : install_default_mods(kit, stage)) log("traducao: " + id);
 
         // 8. verificacao do executavel montado, SEM o CDI: responde, da boot com os dados do
         // pacote (data\ ao lado do exe) e confere o SHA-256 de todos os arquivos de dados

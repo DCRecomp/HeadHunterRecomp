@@ -24,7 +24,7 @@ inline constexpr const char* kTestVars[] = {
 
 // So observam (registros, traces, despejos, perfis) ou sao funcoes do usuario.
 inline constexpr const char* kObservationalVars[] = {
-    "HH_ARQUIVOS_LOG", "HH_AUDIO_CMDS", "HH_AUDIO_LEITURAS", "HH_AUDIO_LOG", "HH_AUDIO_LOG_PORTA", "HH_AUDIO_RAM",
+    "HH_IDIOMA_LOG", "HH_ARQUIVOS_LOG", "HH_AUDIO_CMDS", "HH_AUDIO_LEITURAS", "HH_AUDIO_LOG", "HH_AUDIO_LOG_PORTA", "HH_AUDIO_RAM",
     "HH_AUDIO_RAM_CMD", "HH_AUDIO_RAM_EM", "HH_AUDIO_WAV", "HH_AICA_DUMP_AT", "HH_AICA_LOG", "HH_AICA_LOG_TUDO",
     "HH_AICA_TRACE", "HH_CALL_TRACE", "HH_CLOCK_LOG", "HH_EVENT_TRACE", "HH_FILE_LOG", "HH_FN_PERFIL", "HH_HLE_LOG",
     "HH_INPUT_SCRIPT", "HH_IRQ_DEBUG", "HH_KAMUI_LOG", "HH_KAMUI_ORDEM", "HH_LEITOR", "HH_ESCRITOR", "HH_MAPLE_DEBUG",

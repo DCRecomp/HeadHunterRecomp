@@ -13,8 +13,10 @@ criado ao lado do executavel na primeira execucao.
 Menu do jogo: F10, ESC ou Back/View no controle. Pausa o jogo e muda modo de tela, V-Sync, resolucao interna, idioma,
 teclas e botoes; tambem fecha o jogo. As opcoes de video ficam em graficos.toml.
 
-Idioma do jogo: ingles, alemao, frances ou espanhol (textos dos seus discos; vozes em ingles), no menu ou com
-  HeadHunter.exe --idioma en|de|fr|es
+Idioma do jogo (textos; as vozes ficam em ingles), no menu ou com
+  HeadHunter.exe --idioma en|de|fr|es|pt-br|ru|ja|zh
+Ingles, alemao, frances e espanhol vem dos seus discos. Portugues do Brasil, russo, japones e chines simplificado
+vem dos pacotes mods\textos-*, traduzidos por IA e sem revisao de falante nativo. Textos que sao imagem nao mudam.
 Vale na proxima abertura e fica em idioma.toml.
 
 Saves: Documentos\DC-Recomp\Head Hunter\saves (ou a pasta saves desta instalacao no modo portatil).

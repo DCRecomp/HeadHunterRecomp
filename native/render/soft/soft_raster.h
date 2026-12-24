@@ -33,6 +33,7 @@ struct Tri {
     bool     tex = false, offset = false, gouraud = true;
     uint32_t clipMode = 0;                       // PCW bits 17-16: 2 dentro, 3 fora do recorte
     int      cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;  // recorte do usuario em pixels (inclusivo)
+    uint32_t texWidth = 0, texHeight = 0;        // tamanho quando nao cabe no TSP (troca acima de 1024); 0: o do TSP
     uint32_t texture = 0;                        // textura do dispositivo (a IR; 0 no caminho do TA, que usa o TCW)
     Vertex   v[3];
 };

@@ -18,6 +18,7 @@
 #include "bu_adapter.h"
 #include "audio/audio.h"
 #include "audio_device.h"
+#include "traducao_adapter.h"
 #include "video_adapter.h"
 #include "render_capture.h"
 #include "kamui_device.h"
@@ -256,6 +257,7 @@ void host_diagnostics(HostDiagnostics& d, bool summaries) {
     if (transitional::audio::installed()) d.summaries += transitional::audio::summary();
     if (transitional::video::installed()) d.summaries += transitional::video::summary();
     if (transitional::kamui::installed()) d.summaries += transitional::kamui::summary();
+    if (transitional::traducao::installed()) d.summaries += transitional::traducao::summary();
     d.summaries += rc::renderer_summary();
 }
 
@@ -282,6 +284,12 @@ HostResult host_run(const HostOptions& opt) {
         if (!v.empty() && v != "gerado" && v != "ativo" && v != "conferir")
             throw std::runtime_error("HH_ELEVACAO=gerado|ativo|conferir");
         transitional::elevacao::install(v == "gerado" ? Modo::Gerado : v == "conferir" ? Modo::Conferir : Modo::Ativo);
+    }
+    // HH19: idioma que nao vem no disco (pacote em mods\\<pacote>); antes dos mods do usuario, como as elevadas
+    if (!opt.translation.empty()) {
+        std::vector<std::string> log;
+        transitional::traducao::install(opt.modsDir.parent_path(), opt.translation, &log);
+        for (const std::string& m : log) std::fprintf(stderr, "[idioma] %s\n", m.c_str());
     }
     hh::mods::init_all();
     for (const std::string& m : hh::mods::registered()) std::fprintf(stderr, "[mods] ativo: %s\n", m.c_str());
@@ -351,7 +359,8 @@ HostResult host_run(const HostOptions& opt) {
             vo.dataDir = opt.data / "video";
             if (const char* vd = std::getenv("HH_VIDEO_DADOS"); vd && *vd) vo.dataDir = vd;  // portao hh12_video (ausente)
             if (!opt.modsDir.empty()) vo.modsDir = opt.modsDir.parent_path() / "video";
-            vo.audio = opt.videoAudio;
+            vo.audio    = opt.videoAudio;
+            vo.language = opt.textLanguage;
             std::vector<std::string> warn;
             transitional::video::install(boundaries, vo, &warn);
             for (const std::string& w : warn) std::fprintf(stderr, "[video] %s\n", w.c_str());

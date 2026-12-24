@@ -140,8 +140,8 @@ public:
         TexRef     tex;
         if (t.tex) {
             tex.tcw    = t.tcw;
-            tex.width  = 8u << ((t.tsp >> 3) & 7);
-            tex.height = 8u << (t.tsp & 7);
+            tex.width  = t.texWidth ? t.texWidth : 8u << ((t.tsp >> 3) & 7);
+            tex.height = t.texHeight ? t.texHeight : 8u << (t.tsp & 7);
             tex.stride = fr.tex_stride;  // TEXT_CONTROL
             tex.texture = t.texture;
         }

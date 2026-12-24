@@ -3,7 +3,8 @@ Head Hunter Recompiled - Builder
 
 Transforma a SUA copia de Head Hunter (Sega Dreamcast, MK-5104150 V1.006, discos 1 e 2 em .cdi) num
 HeadHunter.exe nativo para Windows x64. O codigo do jogo e recompilado do SH-4 para C++ e compilado nesta
-maquina: nada e emulado. Esta pasta NAO contem nada do jogo.
+maquina: nada e emulado. Esta pasta NAO contem o jogo. kit\mods-padrao pode trazer traducoes dos textos (feitas
+por IA, sem revisao de falante nativo): so o texto traduzido, sem o original. VERSAO.txt diz quais vieram.
 
 Requisitos: Windows 10/11 x64 e o Visual Studio 2022 ou 2026 (ou as Build Tools) com "Desenvolvimento para
 desktop com C++". Os dois discos de Head Hunter em .cdi. Para ter os filmes, o FFmpeg no PATH: sem ele o jogo e
