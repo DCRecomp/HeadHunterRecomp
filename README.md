@@ -83,6 +83,7 @@ controle pausa o jogo e abre o menu, que também tem a opção de sair.
   os textos que são imagem (placas, partes do painel) não mudam. No menu, ou `HeadHunter.exe --idioma pt-br` (`en`, `de`, `fr`,
   `es`, `pt-br`, `ru`, `ja`, `zh`). Fica em `idioma.toml`; no RecompLauncher, *Game language*. O menu do programa usa o mesmo
   idioma; sem escolha, o do Windows.
+  Os quatro idiomas traduzidos entram depois da v0.15.0: ela só tem os do disco.
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
 ---
@@ -108,7 +109,7 @@ O que mais ajuda agora:
 - **RecompLauncher, ao passar para a v0.14.0:** as três opções de vídeo voltam ao padrão uma vez, porque agora usam o mesmo arquivo
   do menu do jogo. Quem jogava em 4K precisa escolher de novo.
 - Os testes foram feitos só numa NVIDIA RTX 5080. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
-- O menu ainda não tem proporção 16:9 (o jogo é 4:3), limite de FPS (o jogo roda sempre a 59,94).
+- O menu ainda não tem proporção 16:9 (o jogo é 4:3) nem limite de FPS (o jogo roda sempre a 59,94).
 - **Traduções:** o alemão, o francês e o espanhol do disco têm avisos que passam da borda da tela, como no original. Achou um erro
   numa das traduções por IA? Abra uma issue com uma captura da tela.
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).

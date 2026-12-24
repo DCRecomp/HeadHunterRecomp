@@ -60,6 +60,10 @@ public:
     // pontos de controle `polls`, monotono) e pontos de espera declarados. Nao mudam a execucao.
     // `pc`: onde a thread esta (retomada do poll; so para a mensagem de falta de progresso).
     virtual void progress(uint32_t thread, uint64_t polls, uint32_t pc) { (void)thread, (void)polls, (void)pc; }
+    // Pontos de controle gastos por uma funcao folha que termina sozinha (so le a RAM, limitada pelo dado de entrada: a
+    // contagem do strlen). Ela nao pode esperar por nada, entao nao conta para a falta de progresso; o laco de quem a
+    // chama continua contando as proprias voltas. So o monitor muda: ciclos, polls e entregas ficam iguais.
+    virtual void finite_work(uint64_t polls) { (void)polls; }
     virtual void wait_point(uint32_t pc, uint32_t thread, uint64_t polls) { (void)pc, (void)thread, (void)polls; }
     virtual void wait_end(uint32_t pc, uint32_t thread, uint64_t polls) { (void)pc, (void)thread, (void)polls; }
     // Diagnostico (HH_TMU_DIAG=agendado): instante devido do ultimo VBlank-In entregue (0 se
