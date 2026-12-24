@@ -34,6 +34,19 @@ std::optional<size_t> find_game_language(std::string_view code) {
     return std::nullopt;
 }
 
+std::string game_language_codes(std::string_view separator) {
+    std::string s;
+    for (const GameLanguage& l : kGameLanguages) s += (s.empty() ? std::string() : std::string(separator)) + l.code;
+    return s;
+}
+
+std::optional<size_t> language_for_locale(std::string_view locale) {
+    const std::string_view lang = locale.substr(0, locale.find_first_of("-_"));
+    for (size_t i = 0; i < std::size(kGameLanguages); ++i)
+        if (const std::string_view code = kGameLanguages[i].code; code.substr(0, code.find('-')) == lang) return i;
+    return std::nullopt;
+}
+
 std::optional<size_t> read_game_language(const fs::path& dir, std::string* warning) {
     auto warn = [&](const std::string& w) {
         if (warning) *warning = w;
@@ -49,7 +62,7 @@ std::optional<size_t> read_game_language(const fs::path& dir, std::string* warni
         if (!n) return std::nullopt;
         const auto code  = n->value_exact<std::string>();
         const auto index = code ? find_game_language(*code) : std::nullopt;
-        if (!index) return warn("idioma.toml: jogo deve ser \"en\", \"de\", \"fr\" ou \"es\"");
+        if (!index) return warn("idioma.toml: jogo deve ser um destes: " + game_language_codes(", "));
         return index;
     } catch (const toml::parse_error& e) {
         return warn("idioma.toml ignorado, linha " + std::to_string(e.source().begin.line) + ": " + std::string(e.description()));
@@ -64,8 +77,9 @@ bool save_game_language(const fs::path& dir, size_t index, std::string* error) {
         return false;
     }
     if (!exists)
-        text = "# Head Hunter - idioma (gravado pelo menu do jogo, F10 ou ESC). Apague para voltar ao padrao.\n"
-               "# jogo = \"en\", \"de\", \"fr\" ou \"es\": textos e menus que ja vem no disco; vale na proxima abertura\n";
+        text = std::string("# Head Hunter - idioma (gravado pelo menu do jogo, F10 ou ESC). Apague para voltar ao padrao.\n") +
+               "# jogo = textos e menus: " + game_language_codes(", ") + "; vale na proxima abertura\n"
+               "# (en, de, fr e es vem no disco; os outros, dos pacotes em mods)\n";
     return native::toml_edit::set_value(text, {}, "jogo", std::string("\"") + kGameLanguages[index].code + "\"", error) &&
            native::toml_edit::write_file(dir / kLanguageFile, text, error);
 }

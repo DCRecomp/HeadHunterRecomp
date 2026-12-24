@@ -66,7 +66,7 @@ int usage() {
                          " [--watch <endereco>]... [--arquivos legado|nativo] [--tempo legado|nativo|experimental]"
                          " [--controles legado|nativo] [--saves legado|nativo [--saves-pasta <pasta>]] [--video legado|nativo] [--audio legado|nativo]"
                          " [--render software|nativo] [--resolucao 480|720|960|1080|1440|2160] [--sistema hle|nativo]"
-                         " [--mods <pasta>] [--idioma en|de|fr|es]\n");
+                         " [--mods <pasta>] [--idioma en|de|fr|es|pt-br|ru|ja|zh]\n");
     return 2;
 }
 
@@ -109,7 +109,10 @@ int main(int argc, char** argv) {
         else if (a == "--render" && (v = next()) && (std::string(v) == "software" || std::string(v) == "nativo"))
             opt.render = std::string(v) == "nativo" ? hh::RenderProvider::Native : hh::RenderProvider::Software;
         else if (a == "--resolucao" && (v = next()) && hh::parse_internal_height(v)) opt.internalHeight = *hh::parse_internal_height(v);
-        else if (a == "--idioma" && (v = next()) && hh::find_game_language(v)) opt.language = hh::kGameLanguages[*hh::find_game_language(v)].console;
+        else if (a == "--idioma" && (v = next()) && hh::find_game_language(v)) {
+            const hh::GameLanguage& l = hh::kGameLanguages[*hh::find_game_language(v)];
+            opt.language = l.console, opt.translation = l.pack, opt.textLanguage = hh::language_tag(l);
+        }
         else if (a == "--sistema" && (v = next()) && (std::string(v) == "hle" || std::string(v) == "nativo"))
             opt.system = std::string(v) == "nativo" ? hh::SystemProvider::Native : hh::SystemProvider::Hle, systemSet = true;
         else return usage();

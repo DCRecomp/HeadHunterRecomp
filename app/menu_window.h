@@ -11,6 +11,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 
 namespace hh {
@@ -44,6 +45,7 @@ public:
         std::function<bool(const std::string&)>   key_in_use;  // tecla ligada a uma acao (F10 do jogador continua do jogo)
         std::function<bool(const std::string&)>   button_in_use;
         std::function<void(bool)>                 paused;      // abriu / fechou
+        std::optional<size_t>                     language;    // dos textos do menu (kGameLanguages); vazio = o do sistema
     };
     explicit MenuWindow(Options o);
     ~MenuWindow();
@@ -68,6 +70,7 @@ private:
     Layout layout(size_t rows) const;
 
     Options            opt_;
+    size_t             text_;
     SettingsMenu       menu_;
     SDL_Window*        win_ = nullptr;
     SDL_Window*        box_ = nullptr;

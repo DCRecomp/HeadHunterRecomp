@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 #include "menu_window.h"
 
+#include "language_settings.h"
+
 #include <algorithm>
 #include <cstdio>
-#include <cstring>
+#include <string_view>
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -14,14 +16,21 @@ namespace {
 
 using Nav = SettingsMenu::Nav;
 
-bool portuguese() {
-    int  n  = 0;
-    bool pt = false;
+// idioma do sistema, entre os do jogo; os outros veem o menu em ingles
+size_t system_language() {
+    int    n     = 0;
+    size_t index = 0;
     if (SDL_Locale** l = SDL_GetPreferredLocales(&n)) {
-        pt = n > 0 && l[0]->language && std::strncmp(l[0]->language, "pt", 2) == 0;
+        if (n > 0 && l[0]->language) index = language_for_locale(l[0]->language).value_or(0);
         SDL_free(l);
     }
-    return pt;
+    return index;
+}
+
+// Fonte do Windows: com a Segoe UI, os ideogramas viriam na forma do idioma do sistema, nao na do menu.
+const wchar_t* font_face(size_t language) {
+    const std::string_view code = kGameLanguages[language].code;
+    return code == "ja" ? L"Yu Gothic UI" : code == "zh" ? L"Microsoft YaHei UI" : L"Segoe UI";
 }
 
 std::wstring wide(const std::string& s) {
@@ -33,7 +42,7 @@ std::wstring wide(const std::string& s) {
 // Imagem em memoria com o texto do Windows (GDI): nenhuma biblioteca a mais.
 class Canvas {
 public:
-    Canvas(int w, int h) : w_(w), h_(h), dc_(CreateCompatibleDC(nullptr)) {
+    Canvas(int w, int h, const wchar_t* face) : w_(w), h_(h), face_(face), dc_(CreateCompatibleDC(nullptr)) {
         BITMAPINFO bi{};
         bi.bmiHeader.biSize        = sizeof bi.bmiHeader;
         bi.bmiHeader.biWidth       = w;
@@ -62,7 +71,7 @@ public:
     }
     void text(int x, int y, int w, int h, int px, bool bold, COLORREF c, UINT format, const std::string& s) {
         const HFONT   f    = CreateFontW(-px, 0, 0, 0, bold ? FW_SEMIBOLD : FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-                                         CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+                                         CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_SWISS, face_);
         const HGDIOBJ old  = SelectObject(dc_, f);
         RECT          r{x, y, x + w, y + h};
         SetTextColor(dc_, c);
@@ -80,7 +89,8 @@ public:
     }
 
 private:
-    int     w_, h_;
+    int            w_, h_;
+    const wchar_t* face_;
     HDC     dc_;
     HBITMAP bmp_  = nullptr;
     HGDIOBJ old_  = nullptr;
@@ -89,7 +99,8 @@ private:
 
 } // namespace
 
-MenuWindow::MenuWindow(Options o) : opt_(std::move(o)), menu_(opt_.actions, portuguese()) {}
+MenuWindow::MenuWindow(Options o)
+    : opt_(std::move(o)), text_(opt_.language.value_or(system_language())), menu_(opt_.actions, text_) {}
 
 MenuWindow::~MenuWindow() { hide(); }
 
@@ -251,7 +262,7 @@ void MenuWindow::draw() {
         SDL_SyncWindow(box_);
     }
     auto   px = [&](float u) { return int(u * l.unit); };
-    Canvas c(l.w, l.h);
+    Canvas c(l.w, l.h, font_face(text_));
     const COLORREF bg = RGB(18, 20, 26), text = RGB(235, 235, 235), dim = RGB(120, 124, 132), accent = RGB(200, 60, 40);
     if (box_ && c.ok()) {
         c.fill(0, 0, l.w, l.h, bg);

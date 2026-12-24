@@ -43,6 +43,7 @@ struct Options {
     std::filesystem::path dataDir;  // data\video (manifesto do Builder)
     std::filesystem::path modsDir;  // mods\video (opcional)
     bool                  audio = true;  // false: saida nula (headless)
+    std::string           language;      // legendas dos mods (BCP-47); vazio = nenhum escolhido
 };
 
 struct Stats {

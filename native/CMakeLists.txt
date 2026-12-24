@@ -23,6 +23,11 @@ target_link_libraries(hh_native_time PUBLIC hh_native_api)
 add_library(hh_native_input STATIC platform/input_map.cpp platform/input_system.cpp platform/toml_edit.cpp)
 target_link_libraries(hh_native_input PUBLIC hh_native_api PRIVATE tomlplusplus::tomlplusplus xinput)
 
+# HH19: idiomas por pacotes de mods (pacotes portados do BS; textos e codigos de letras do Head Hunter)
+add_library(hh_native_localization STATIC localization/locale.cpp localization/mod_packages.cpp localization/game_texts.cpp
+            localization/game_codepage.cpp localization/font_extension.cpp localization/glyph_raster_dwrite.cpp)
+target_link_libraries(hh_native_localization PUBLIC hh_native_render PRIVATE tomlplusplus::tomlplusplus d2d1 dwrite windowscodecs ole32)
+
 # HH18: instalacao.toml (local dos saves gravado pelo Recompiler; portado do BS).
 add_library(hh_native_install STATIC platform/install_config.cpp)
 target_link_libraries(hh_native_install PUBLIC hh_native_api PRIVATE tomlplusplus::tomlplusplus)

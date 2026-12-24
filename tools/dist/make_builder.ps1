@@ -3,7 +3,7 @@
 # (linha de comando), runtime do MSVC, licencas, instrucoes e o kit de fontes (kKitEntries de
 # builder/project_export.cpp + SDL3 + toml++) que o Builder compila na maquina do usuario.
 #
-#   powershell -ExecutionPolicy Bypass -File tools/dist/make_builder.ps1 [-Out <pasta>] [-NoBuild] [-IconeLocal] [-Zip]
+#   powershell -ExecutionPolicy Bypass -File tools/dist/make_builder.ps1 [-Out <pasta>] [-NoBuild] [-Traducoes] [-IconeLocal] [-Zip]
 #
 # -Zip: tambem o pacote da release, HeadHunter-Builder-v<versao>-Windows-x64.zip ao lado da pasta (nome no padrao do
 # RecompLauncher), com o recomplauncher.json no topo.
@@ -12,12 +12,17 @@
 # maquina. A distribuicao NAO contem nada do jogo (nem codigo gerado, nem executavel do jogo, nem dados do disco); a
 # montagem confere isso antes de trocar a pasta. Uma tentativa que falha deixa a anterior intacta.
 #
+# -Traducoes: leva para o kit os pacotes de mods-padrao/ (textos do jogo traduzidos, fora do git: ver
+# mods-padrao/README.md). So texto traduzido: nenhum texto original, audio, imagem ou dado do disco. Sem a opcao, o Builder
+# sai so com os idiomas do disco.
+#
 # -IconeLocal: DISTRIBUICAO LOCAL, NAO PUBLICAR. Os executaveis do Builder e o kit levam icone-local/headhunter.ico
 # (tela de titulo da copia do usuario, tools/dev/gerar_icone.py --titulo, fora do git). Sem ele, o desenho original
 # de app/res e a montagem confere que nada da arte do jogo entrou.
 param(
     [string]$Out = "",
     [switch]$NoBuild,
+    [switch]$Traducoes,
     [switch]$IconeLocal,
     [switch]$Zip
 )
@@ -71,7 +76,7 @@ Copy-Item (Join-Path $crt.FullName "*.dll") $stage
 $kit = Join-Path $stage "kit"
 $kitEntries = @("CMakeLists.txt", "LICENSE", "VERSION", "app", "runtime", "native", "legacy", "transitional", "translator",
                 "config", "cmake", "tools/CMakeLists.txt", "tools/hh-extract", "tools/dcmap", "tools/hh-diff",
-                "tools/dist/LEIA-ME.txt", "third_party/licenses", "third_party/README.md", "third_party/vulkan")
+                "tools/dist/LEIA-ME.txt", "third_party/licenses", "third_party/README.md", "third_party/vulkan", "mods-padrao")
 $kitList = @(git -C $repo -c core.quotepath=off ls-files --cached --others --exclude-standard -- @kitEntries)
 if ($LASTEXITCODE -ne 0 -or $kitList.Count -lt 20) { Fail "git ls-files falhou ou listou poucos arquivos ($($kitList.Count))" }
 foreach ($rel in $kitList) {
@@ -80,6 +85,18 @@ foreach ($rel in $kitList) {
     $dst = Join-Path $kit $rel
     New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
     Copy-Item -LiteralPath $src -Destination $dst
+}
+$pacotes = @()
+if ($Traducoes) {
+    foreach ($p in Get-ChildItem -Directory (Join-Path $repo "mods-padrao") -ErrorAction SilentlyContinue) {
+        if (-not (Test-Path -LiteralPath (Join-Path $p.FullName "mod.toml"))) { continue }
+        $estranhos = Get-ChildItem -LiteralPath $p.FullName -Recurse -File | Where-Object { $_.Extension -notin ".toml", ".tsv", ".srt", ".md" }
+        if ($estranhos) { Fail "pacote $($p.Name) com arquivos que nao sao texto: $($estranhos.Name -join ', ')" }
+        Copy-Item -Recurse -LiteralPath $p.FullName -Destination (Join-Path $kit "mods-padrao\$($p.Name)")
+        $pacotes += $p.Name
+    }
+    if (-not $pacotes) { Fail "-Traducoes sem nenhum pacote em mods-padrao (ver mods-padrao/README.md)" }
+    Step "traducoes no kit: $($pacotes -join ', ')"
 }
 $version = (git -C $repo describe --always --dirty --abbrev=7 2>$null)
 if (-not $version) { $version = "desconhecida" }
@@ -182,7 +199,8 @@ if ($LASTEXITCODE -ne 2) { Fail "hh-builder.exe montado nao respondeu (codigo $L
 $kitFiles = Get-ChildItem -LiteralPath $kit -Recurse -File
 @"
 Head Hunter Builder $product ($version)
-Distribuicao: Builder ($(if ($IconeLocal) { 'uso local: icone com arte do jogo, nao publicar' } else { 'sem conteudo do jogo' }))
+Distribuicao: Builder ($(if ($IconeLocal) { 'uso local: icone com arte do jogo, nao publicar' } elseif ($pacotes) { 'sem o jogo; com os textos traduzidos' } else { 'sem conteudo do jogo' }))
+Traducoes: $(if ($pacotes) { ($pacotes -join ', ') + ' (feitas por IA, sem revisao de falante nativo)' } else { 'nenhuma' })
 Montada em: $(Get-Date -Format 'yyyy-MM-dd HH:mm')
 Runtime do MSVC: $($crt.Name) ($([IO.Path]::GetFileName($env:VCToolsRedistDir.TrimEnd('\'))))
 Kit de fontes: $($kitFiles.Count) arquivos, $([math]::Round((($kitFiles | Measure-Object Length -Sum).Sum / 1MB), 1)) MB (SDL3 release-3.2.30, toml++ v3.4.0)
