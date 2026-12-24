@@ -960,6 +960,13 @@ HH19 e este texto. A tag sai do merge deste PR; as conferências do pacote e o S
 Fora: testes de GPU (nada de render mudou) e uma partida com um mod real só do disco 2. A revisão do Codex não rodou (sem cota até
 2026-12-29).
 
+## Versão 0.15.0 (2026-12-24, pedido do mantenedor)
+
+Publica o que os PRs #11 (mods só do disco 2) e #12 (idioma do jogo, com os textos que já vêm nos discos) puseram no `main`
+(`7e84427`), mais a correção da parada nas cargas de área da cidade (issue 10, v. "Fatos já verificados"). Som e radar da issue 10
+não entram: ainda em investigação. Este passo muda só `VERSION`, o README e este texto. Ficam fora as traduções novas (PR #13) e o trabalho em andamento. A tag
+sai do merge deste PR; as conferências do pacote e o SHA-256 ficam na página da release.
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o
