@@ -8,7 +8,8 @@
 //     modelo, o do produto). Os setores vem dos dados da instalacao (RuntimeDisc), com o mesmo registro de leituras;
 //   FLASHROM: so a particao 2 (0x1C000, 16 KB), em memoria e volatil (em branco a cada sessao): INFO, READ, WRITE (AND)
 //     e DELETE;
-//   SYSINFO: INIT (identificacao a partir da area de fabrica, em branco como na flash do modelo) e ID;
+//   SYSINFO: INIT (identificacao a partir da area de fabrica, em branco como na flash do modelo; so o algarismo do
+//     idioma muda quando o jogador escolheu um) e ID;
 //   MISC 1/3 e o bootstrap do IP.BIN: fim do jogo pelo gancho do host.
 // Tudo o mais (outra funcao, comando, particao, superfuncao; ROMFONT, GDROM2) e componente removido: erro explicito
 // (sh4_fatal), contado em syscall_service_stats().refused, sem recuo silencioso para o modelo.
@@ -21,8 +22,8 @@
 namespace hh {
 
 // Instala o servico nos enderecos dos vetores (depois de boot_prepare, que monta a area do sistema) e zera os pedidos
-// e a flash. `data`: a pasta de dados da instalacao (data\, com disc.manifest e disc_meta).
-void syscall_service_install(Sh4Context* c, const std::filesystem::path& data);
+// e a flash. `language`: idioma do console (1 ingles, 2 alemao, 3 frances, 4 espanhol, 5 italiano). `data`: a pasta de dados da instalacao (data\, com disc.manifest e disc_meta).
+void syscall_service_install(Sh4Context* c, const std::filesystem::path& data, uint8_t language = 0);
 void syscall_service_uninstall();
 bool syscall_service_installed();
 

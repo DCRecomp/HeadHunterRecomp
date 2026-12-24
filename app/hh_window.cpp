@@ -65,6 +65,7 @@
 #include "window_present.h"
 #include "hh_verified_files.h"
 #include "report_window.h"
+#include "language_settings.h"
 #include "video_settings.h"
 
 #include <SDL3/SDL.h>
@@ -279,6 +280,7 @@ int main(int argc, char** argv) {
     bool            headless  = false;
     bool            fullscreen = false, vsync = true;
     bool            fullscreenSet = false, vsyncSet = false, heightSet = false;  // pela linha de comando
+    std::optional<size_t> language;  // indice em kGameLanguages; vazio = nada escolhido
     bool            savesPortable = false, renderSet = false;
     bool            timeSet = false;
     fs::path        vmsExport, vmsImport;
@@ -333,6 +335,7 @@ int main(int argc, char** argv) {
             opt.render = std::string(argv[++i]) == "nativo" ? hh::RenderProvider::Native : hh::RenderProvider::Software, renderSet = true;
         else if (a == "--resolucao" && i + 1 < argc && hh::parse_internal_height(argv[i + 1]))
             opt.internalHeight = *hh::parse_internal_height(argv[++i]), heightSet = true;
+        else if (a == "--idioma" && i + 1 < argc && hh::find_game_language(argv[i + 1])) language = hh::find_game_language(argv[++i]);
         else if (a == "--saves-portatil") savesPortable = true;
         else if (a == "--relatorios-pasta" && i + 1 < argc) reportsDir = argv[++i];
         else if (a == "--saves-exportar" && i + 1 < argc) vmsExport = argv[++i];
@@ -348,7 +351,7 @@ int main(int argc, char** argv) {
                                  "[--tempo legado|nativo|experimental] [--controles legado|nativo] [--saves legado|nativo] "
                                  "[--saves-pasta <pasta> | --saves-portatil] [--video legado|nativo] [--audio legado|nativo] [--render software|nativo] "
                                  "[--resolucao 480|720|960|1080|1440|2160] [--tela-cheia | --janela] [--com-vsync | --sem-vsync] "
-                                 "[--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
+                                 "[--idioma en|de|fr|es] [--mods <pasta>] [--gravar <arquivo> | --reproduzir <arquivo>] "
                                  "[--estado <arquivo> [--estado-cada K]] [--relatorios-pasta <pasta>]\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-exportar <pasta>\n"
                                  "       HeadHunter [--saves-pasta <pasta> | --saves-portatil] --saves-importar <arquivo.vms> "
@@ -450,6 +453,22 @@ int main(int argc, char** argv) {
         if (!vsyncSet) vsync = video.vsync.value_or(true);
         if (!heightSet && opt.render == hh::RenderProvider::Native) opt.internalHeight = video.height.value_or(480);
     }
+    // idioma do jogo: --idioma, senao o da gravacao reproduzida, senao idioma.toml (so com a janela)
+    const bool languageSet = language.has_value();
+    size_t     nextLanguage = language.value_or(0);
+    if (!languageSet && !replayPath.empty()) {
+        language = hh::recorded_language(readFile(replayPath.c_str()));
+        if (!language) return std::fprintf(stderr, "a gravacao pede um idioma desconhecido\n"), 2;
+        nextLanguage = *language;
+    } else if (!languageSet && !headless) {
+        std::string warn;
+        language = hh::read_game_language(exeDir(), &warn);
+        if (!warn.empty()) std::fprintf(stderr, "[idioma] %s\n", warn.c_str());
+        nextLanguage = language.value_or(0);
+    }
+    const size_t languageIndex = language.value_or(0);
+    opt.language               = hh::kGameLanguages[languageIndex].console;
+    if (languageIndex) std::fprintf(stderr, "[idioma] textos do jogo: %s\n", hh::kGameLanguages[languageIndex].code);
     opt.videoAudio = !headless;  // HH12: audio dos filmes nativos so com a janela (headless: saida nula)
     opt.audioDevice = !headless;
     // modo portatil gravado pelo Recompiler (instalacao.toml ao lado do executavel; vale ao abrir o jogo direto)
@@ -493,7 +512,8 @@ int main(int argc, char** argv) {
         for (int i = 1; i < argc; ++i) ro.about += std::string(" ") + argv[i];
         ro.about += argc > 1 ? "\n" : " nenhuma\n";
         ro.about += "Video: " + std::string(fullscreen ? "tela cheia" : "janela") + "; V-Sync " + (vsync ? "ligado" : "desligado") +
-                    "; resolucao interna " + std::to_string(opt.internalHeight) + "\n";
+                    "; resolucao interna " + std::to_string(opt.internalHeight) +
+                    "; idioma do jogo " + hh::kGameLanguages[languageIndex].code + "\n";
         report = std::make_unique<hh::diag::ReportWindow>(std::move(ro));
     }
 
@@ -592,6 +612,7 @@ int main(int argc, char** argv) {
                         if (std::fputs((l + "\n").c_str(), f) < 0 || std::fflush(f) != 0) *failed = true;
                     });
                     recording.rec->comment("HH16.0 gravacao: indice = leitura do controle (porta A)");
+                    if (const std::string l = hh::language_comment(languageIndex); !l.empty()) recording.rec->comment(l);
                     auto* rec = recording.rec.get();
                     input->set_filter([rec](const ni::SampleContext& ctx, const ni::ControllerState& s) {
                         return rec->filter(ctx.sample, s);
@@ -714,6 +735,12 @@ int main(int argc, char** argv) {
             if (err.empty()) menuPtr->menu().state.nextHeight = h;
             return err;
         };
+        mo.actions.language = [&](uint32_t i) -> std::string {
+            std::string err;
+            if (!hh::save_game_language(exeDir(), i, &err)) return err;
+            menuPtr->menu().state.nextLanguage = i;
+            return "";
+        };
         mo.actions.controls = [&](const std::string& a, bool pad) {
             return input->map().controls_of(a, pad, pad ? input->active_gamepad_guid() : "");
         };
@@ -748,9 +775,10 @@ int main(int argc, char** argv) {
         hh::MenuWindow menu(mo);  // copia: inUse usa mo.actions depois
         menuPtr      = &menu;
         menu.menu().state = {.fullscreen = fullscreen, .vsync = vsync, .height = opt.internalHeight,
-                             .nextHeight = heightSet ? opt.internalHeight : video.height.value_or(480), .vulkan = canUpscale,
+                             .nextHeight = heightSet ? opt.internalHeight : video.height.value_or(480), .language = uint32_t(languageIndex), .nextLanguage = uint32_t(nextLanguage), .vulkan = canUpscale,
                              .remap = input && !(script && *script), .fullscreenForced = fullscreenSet,
-                             .vsyncForced = vsyncSet, .heightForced = heightSet};
+                             .vsyncForced = vsyncSet, .heightForced = heightSet,
+                             .languageForced = languageSet || !replayPath.empty()};
         menu.attach(win);
 
         std::atomic<bool> finished{false};

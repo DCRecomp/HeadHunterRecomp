@@ -61,6 +61,7 @@ enum class SystemProvider { Hle, Native };
 struct HostOptions {
     std::filesystem::path data;           // dados de execucao (hh-extract --runtime)
     uint64_t              vblankLimit = 0;  // > 0: para sozinho nesse VBlank
+    uint8_t               language    = 0;  // idioma do console respondido ao jogo (language_settings.h); 0 = o de sempre
     int64_t               rtcUnix     = -1;  // >= 0: relogio fixo (segundos Unix, hora local)
     bool                  realtime    = false;  // segura o jogo em 59,94 VBlanks por segundo
     std::vector<uint32_t> watch;          // diagnostico: entradas nessas funcoes

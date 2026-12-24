@@ -6,7 +6,7 @@ add_library(hh_bug_report STATIC bug_report.cpp)
 target_include_directories(hh_bug_report PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Menu do jogo (F10/ESC) e graficos.toml: idem.
-add_library(hh_menu STATIC settings_menu.cpp video_settings.cpp)
+add_library(hh_menu STATIC settings_menu.cpp video_settings.cpp language_settings.cpp)
 target_include_directories(hh_menu PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(hh_menu PUBLIC hh_native_input PRIVATE tomlplusplus::tomlplusplus)
 
@@ -32,7 +32,7 @@ if(HH_GENERATED_DIR)
 
   # hh-run: execucao sem janela.
   add_executable(hh-run hh_run.cpp)
-  target_link_libraries(hh-run PRIVATE hh_host)
+  target_link_libraries(hh-run PRIVATE hh_host hh_menu)
   hh_icone(hh-run)
 
   # hh-diff: testes diferenciais contra estados do Flycast (tools/dev/flycast_oracle.py).

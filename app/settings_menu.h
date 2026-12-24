@@ -16,15 +16,17 @@ public:
         bool     fullscreen = false, vsync = true;
         uint32_t height     = 480;    // em uso nesta execucao
         uint32_t nextHeight = 480;    // na proxima abertura
+        uint32_t language     = 0;    // idioma do jogo (kGameLanguages), em uso nesta execucao
+        uint32_t nextLanguage = 0;    // na proxima abertura
         bool     vulkan     = true;   // sem Vulkan nao ha resolucao interna
         bool     remap      = true;   // false: reproducao de roteiro, os controles vem dele
         // a linha de comando mandou na abertura: a escolha do menu vale agora, mas ela volta a mandar na proxima
-        bool     fullscreenForced = false, vsyncForced = false, heightForced = false;
+        bool     fullscreenForced = false, vsyncForced = false, heightForced = false, languageForced = false;
     };
     // Efeitos. Os que devolvem texto: vazio = ok, senao o motivo (mostrado no rodape).
     struct Actions {
         std::function<std::string(bool)>                                          fullscreen, vsync;
-        std::function<std::string(uint32_t)>                                      height;
+        std::function<std::string(uint32_t)>                                      height, language;
         std::function<std::vector<std::string>(const std::string&, bool)>         controls;  // (acao, controle?)
         std::function<std::string(const std::string&, const std::string&, bool)>  rebind;    // (acao, tecla ou botao, controle?)
         std::function<std::string(bool)>                                          restore;   // (controle?)
@@ -62,7 +64,7 @@ public:
     View    view() const;
 
 private:
-    enum class Item { Continue, Fullscreen, Vsync, Height, Keyboard, Gamepad, Quit, Action, Restore, Back };
+    enum class Item { Continue, Fullscreen, Vsync, Height, Language, Keyboard, Gamepad, Quit, Action, Restore, Back };
     struct Entry {
         Item item;
         int  action = -1;

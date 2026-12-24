@@ -4,6 +4,7 @@
 
 #include "platform/input.h"
 #include "platform/toml_edit.h"
+#include "language_settings.h"
 #include "settings_menu.h"
 #include "video_settings.h"
 
@@ -57,6 +58,7 @@ struct Owner {
         a.fullscreen = [this](bool on) { calls.push_back(on ? "tela" : "janela"); if (error.empty()) menu->state.fullscreen = on; return error; };
         a.vsync      = [this](bool on) { calls.push_back(on ? "vsync" : "sem-vsync"); if (error.empty()) menu->state.vsync = on; return error; };
         a.height     = [this](uint32_t h) { calls.push_back(std::to_string(h)); if (error.empty()) menu->state.nextHeight = h; return error; };
+        a.language   = [this](uint32_t i) { calls.push_back(kGameLanguages[i].code); if (error.empty()) menu->state.nextLanguage = i; return error; };
         a.controls   = [](const std::string& n, bool pad) { return ni::ActionMap::defaults().controls_of(n, pad); };
         a.rebind     = [this](const std::string& n, const std::string& c, bool pad) { calls.push_back(n + "=" + c + (pad ? " (controle)" : "")); return error; };
         a.restore    = [this](bool pad) { calls.push_back(pad ? "padrao controle" : "padrao teclado"); return error; };
@@ -178,9 +180,9 @@ HH_TEST(menu_navigation_and_values) {
     m.nav(Nav::Down);
     HH_CHECK(!m.is_open() && m.view().rows.empty());
     m.open();
-    HH_CHECK(m.view().rows.size() == 7 && m.view().selected == 0);
+    HH_CHECK(m.view().rows.size() == 8 && m.view().selected == 0);
     m.nav(Nav::Up);
-    HH_CHECK(m.view().selected == 6);
+    HH_CHECK(m.view().selected == 7);
     times(m, Nav::Down, 2);
     m.nav(Nav::Right);
     HH_CHECK(m.view().rows[1].value == "Borderless fullscreen");
@@ -202,9 +204,9 @@ HH_TEST(menu_disabled_and_forced_rows) {
     o.menu         = &m;
     m.state.vulkan = m.state.remap = false;
     m.open();
-    for (int r : {3, 4, 5}) {
+    for (int r : {3, 5, 6}) {
         m.click(r);
-        HH_CHECK(!m.view().rows[size_t(r)].enabled && m.view().rows.size() == 7);
+        HH_CHECK(!m.view().rows[size_t(r)].enabled && m.view().rows.size() == 8);
         m.nav(Nav::Right);
     }
     HH_CHECK(o.calls.empty());
@@ -216,12 +218,56 @@ HH_TEST(menu_disabled_and_forced_rows) {
     HH_CHECK(o.calls == V{"sem-vsync"} && m.view().help.find("vale até fechar") != std::string::npos);
 }
 
+HH_TEST(menu_game_language_row) {
+    Owner        o;
+    SettingsMenu m(o.actions(), false);
+    o.menu = &m;
+    m.open();
+    HH_CHECK(m.view().rows[4].value == "English");
+    m.click(4);
+    HH_CHECK(m.view().rows[4].value == "Deutsch (after restart)");
+    m.nav(Nav::Left), m.nav(Nav::Left);
+    HH_CHECK((o.calls == V{"de", "en", "es"}) && m.view().rows[4].value == "Espa\xC3\xB1ol (after restart)");
+    m.nav(Nav::Right);
+    HH_CHECK(o.calls.back() == "en" && m.view().rows[4].value == "English");
+    o.error = "disco";
+    m.nav(Nav::Right);
+    HH_CHECK(m.view().warning && m.view().rows[4].value == "English");
+    o.calls.clear();
+    m.state.languageForced = true;
+    m.click(4), m.nav(Nav::Right);
+    HH_CHECK(o.calls.empty() && !m.view().rows[4].enabled);
+}
+
+HH_TEST(game_language_file_and_recording) {
+    Dir         d;
+    std::string w, e;
+    const auto  f = d.p / kLanguageFile;
+    HH_CHECK(!read_game_language(d.p, &w) && w.empty());
+    for (size_t i = 0; i < std::size(kGameLanguages); ++i) {
+        HH_CHECK(save_game_language(d.p, i, &e) && read_game_language(d.p, &w) == i && w.empty());
+        const std::string c = language_comment(i);
+        HH_CHECK(recorded_language("# x\r\n" + (c.empty() ? c : "# " + c + "\r\n") + "0 A\r\n") == i);
+    }
+    HH_CHECK(language_comment(0).empty());  // a gravacao em ingles nao muda
+    HH_CHECK(!recorded_language("# idioma it\n"));
+
+    for (const std::string bad : {"jogo = \"it\"\n", "jogo = 2\n", "jogo = \n"}) {
+        put(f, bad), w.clear();
+        HH_CHECK(!read_game_language(d.p, &w) && !w.empty() && get(f) == bad);
+    }
+    HH_CHECK(!save_game_language(d.p, 1, &e) && get(f) == "jogo = \n");  // nao e TOML: nao toca
+    put(f, "outra = 1\njogo = \"de\" # meu\n");
+    HH_CHECK(save_game_language(d.p, 3, &e) && get(f) == "outra = 1\njogo = \"es\" # meu\n");
+    HH_CHECK(!save_game_language(d.p, std::size(kGameLanguages), &e));
+}
+
 HH_TEST(menu_quit_needs_confirmation) {
     Owner        o;
     SettingsMenu m(o.actions(), false);
     o.menu = &m;
     m.open();
-    m.click(6);
+    m.click(7);
     HH_CHECK(o.calls.empty() && m.view().warning);
     m.nav(Nav::Up), m.nav(Nav::Down), m.nav(Nav::Ok);  // sair da linha desfaz a confirmacao
     HH_CHECK(o.calls.empty());
@@ -234,7 +280,7 @@ HH_TEST(menu_capture) {
     SettingsMenu m(o.actions(), false);
     o.menu = &m;
     m.open();
-    m.click(4);
+    m.click(5);
     HH_CHECK(m.view().title == "Keyboard" && m.view().rows.size() == 17);
     m.nav(Nav::Ok);
     HH_CHECK(m.capture() == SettingsMenu::Capture::Key && m.view().rows[0].value == "...");
@@ -250,9 +296,9 @@ HH_TEST(menu_capture) {
     m.nav(Nav::Ok), m.click(3);  // clique cancela
     HH_CHECK(m.capture() == SettingsMenu::Capture::None && m.view().selected == 0);
     m.nav(Nav::Back);
-    HH_CHECK(m.is_open() && m.view().rows.size() == 7 && m.view().selected == 4);
+    HH_CHECK(m.is_open() && m.view().rows.size() == 8 && m.view().selected == 5);
 
-    m.click(5);
+    m.click(6);
     HH_CHECK(m.view().rows.size() == 13);
     const auto& pad = ni::ActionMap::menu_actions(true);
     const int   lt = int(std::find(pad.begin(), pad.end(), "LT") - pad.begin()), a = int(std::find(pad.begin(), pad.end(), "A") - pad.begin());
@@ -263,5 +309,5 @@ HH_TEST(menu_capture) {
     m.click(11);
     HH_CHECK(o.calls.back() == "padrao controle");
     m.click(12);
-    HH_CHECK(m.view().selected == 5 && m.view().rows.size() == 7);
+    HH_CHECK(m.view().selected == 6 && m.view().rows.size() == 8);
 }

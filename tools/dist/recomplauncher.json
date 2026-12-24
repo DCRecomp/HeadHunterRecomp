@@ -30,7 +30,8 @@
     "program": ["HeadHunter/HeadHunter.exe"]
   },
   "config": [
-    { "id": "video", "format": "toml", "file": [{ "path": "{install}/HeadHunter/graficos.toml" }] }
+    { "id": "video", "format": "toml", "file": [{ "path": "{install}/HeadHunter/graficos.toml" }] },
+    { "id": "language", "format": "toml", "file": [{ "path": "{install}/HeadHunter/idioma.toml" }] }
   ],
   "settings": [
     {
@@ -81,6 +82,20 @@
         { "label": "Off", "set": { "vsync": "false" } }
       ],
       "defaults": { "vsync": "true" }
+    },
+    {
+      "id": "game-language",
+      "label": "Game language",
+      "help": "Text and menus from your discs. Voices stay in English. Also in the game's menu (F10).",
+      "group": "Language",
+      "in": "language",
+      "choices": [
+        { "label": "English", "set": { "jogo": "en" } },
+        { "label": "Deutsch", "set": { "jogo": "de" } },
+        { "label": "Français", "set": { "jogo": "fr" } },
+        { "label": "Español", "set": { "jogo": "es" } }
+      ],
+      "defaults": { "jogo": "en" }
     }
   ],
   "saves": ["{documents}/DC-Recomp/Head Hunter/saves"],

@@ -104,6 +104,27 @@ HH_TEST(hh15_servico_nativo_igual_ao_hle_no_contrato) {
     hh::sh4_set_fatal_handler(nullptr);
 }
 
+// HH19: o idioma escolhido so muda o algarismo do idioma nas propriedades de fabrica (0x8C000073); sem escolha, a RAM e a de sempre.
+HH_TEST(hh19_idioma_do_console_so_muda_um_byte) {
+    auto init = [](uint8_t language) {
+        Machine m;
+        hh::bios_hle_install(&m.c, true);
+        hh::syscall_service_install(&m.c, {}, language);
+        m.sys(hh::kBiosVecSysinfo, 0, 0x10, 0x10, 0);
+        hh::syscall_service_uninstall();
+        hh::bios_hle_install(&m.c, true);
+        return m.ram;
+    };
+    const auto base = init(0);
+    HH_CHECK(base[0x73] == 0xFF);
+    for (uint8_t l : {2, 3, 4}) {
+        auto ram = init(l);
+        HH_CHECK(ram[0x73] == '0' + l);
+        ram[0x73] = 0xFF;
+        HH_CHECK(ram == base);
+    }
+}
+
 // Com os dados do disco (HH_DATA_DIR): as 6 leituras por DMA do boot (os FADs medidos com HH_HLE_LOG) e o GETSCD
 // depois delas, no HLE (gdrom_set_disc com a mesma fonte) e no servico: r0, estado do pedido e a RAM inteira iguais.
 HH_TEST(hh15_servico_nativo_le_setores_como_o_hle) {

@@ -10,8 +10,12 @@ Jogar: abra HeadHunter.exe. Os dois discos estao juntos na pasta data: o jogo na
 Controles: teclado e controles (Xbox, PlayStation, Switch e outros pelo SDL3). O mapa fica em controles.toml,
 criado ao lado do executavel na primeira execucao.
 
-Menu do jogo: F10, ESC ou Back/View no controle. Pausa o jogo e muda modo de tela, V-Sync, resolucao interna, teclas e
-botoes; tambem fecha o jogo. As opcoes de video ficam em graficos.toml.
+Menu do jogo: F10, ESC ou Back/View no controle. Pausa o jogo e muda modo de tela, V-Sync, resolucao interna, idioma,
+teclas e botoes; tambem fecha o jogo. As opcoes de video ficam em graficos.toml.
+
+Idioma do jogo: ingles, alemao, frances ou espanhol (textos dos seus discos; vozes em ingles), no menu ou com
+  HeadHunter.exe --idioma en|de|fr|es
+Vale na proxima abertura e fica em idioma.toml.
 
 Saves: Documentos\DC-Recomp\Head Hunter\saves (ou a pasta saves desta instalacao no modo portatil).
 Exportar e importar no formato do Dreamcast (VMS):

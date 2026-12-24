@@ -190,7 +190,8 @@ class Perfil(unittest.TestCase):
 
     def test_opcoes_de_video_sao_as_do_menu_do_jogo(self):
         # o launcher e o menu do jogo editam o mesmo arquivo, com as mesmas chaves e os mesmos valores
-        self.assertEqual(self.p['config'], [{'id': 'video', 'format': 'toml', 'file': [{'path': '{install}/HeadHunter/graficos.toml'}]}])
+        self.assertEqual(self.p['config'], [{'id': 'video', 'format': 'toml', 'file': [{'path': '{install}/HeadHunter/graficos.toml'}]},
+                                            {'id': 'language', 'format': 'toml', 'file': [{'path': '{install}/HeadHunter/idioma.toml'}]}])
         hdr = Path(ROOT, 'app', 'video_settings.h').read_text(encoding='utf-8')
         self.assertIn('kVideoFile = L"graficos.toml"', hdr)
         cpp = Path(ROOT, 'app', 'video_settings.cpp').read_text(encoding='utf-8')
@@ -204,7 +205,20 @@ class Perfil(unittest.TestCase):
             self.assertIn('"%s"' % chave, cpp)
             vistos[chave] = [c['set'] for c in s['choices']]
         self.assertEqual(vistos, {k: [{k: v} for v in vs] for k, vs in valores.items()})
-        self.assertLessEqual({s['in'] for s in self.p['settings']}, {'args', 'video'})
+        self.assertLessEqual({s['in'] for s in self.p['settings']}, {'args', 'video', 'language'})
+
+    def test_idiomas_sao_os_do_menu_do_jogo(self):
+        hdr = Path(ROOT, 'app', 'language_settings.h').read_text(encoding='utf-8')
+        self.assertIn('kLanguageFile = L"idioma.toml"', hdr)
+        codigos = re.findall(r'\{"([a-z]{2})", "', hdr)
+        s, = [s for s in self.p['settings'] if s['in'] == 'language']
+        self.assertEqual([c['set'] for c in s['choices']], [{'jogo': c} for c in codigos])
+        self.assertEqual(s['defaults'], {'jogo': 'en'})
+        if GAME:
+            for c in codigos:
+                self.assertEqual(self.codigo_do_jogo(['--idioma', c]), 1)
+            for args in (['--idioma'], ['--idioma', 'it']):
+                self.assertEqual(self.codigo_do_jogo(args), 2)
 
     def test_resolucao_invalida_e_recusada(self):
         if not GAME:

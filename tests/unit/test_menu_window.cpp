@@ -98,7 +98,7 @@ HH_TEST(menu_window_input_never_leaks_and_releases_pass) {
 HH_TEST(menu_window_captures_keys_and_buttons) {
     Rig r;
     r.key(SDLK_ESCAPE);
-    r.menu.menu().click(4), r.key(SDLK_RETURN);  // teclado, primeira acao
+    r.menu.menu().click(5), r.key(SDLK_RETURN);  // teclado, primeira acao
     HH_CHECK(!r.key(SDLK_RETURN, false) && r.key(SDLK_RETURN, true, true));
     HH_CHECK(r.menu.menu().capture() == SettingsMenu::Capture::Key);
     HH_CHECK(!r.axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767) && r.menu.menu().capture() == SettingsMenu::Capture::Key);
@@ -106,7 +106,7 @@ HH_TEST(menu_window_captures_keys_and_buttons) {
     r.key(SDLK_RETURN), r.key(SDLK_ESCAPE);  // ESC cancela a captura, nao fecha
     HH_CHECK(r.isOpen() && r.menu.menu().capture() == SettingsMenu::Capture::None && r.calls.size() == 2);
     r.key(SDLK_ESCAPE);
-    r.menu.menu().click(5), r.button(SDL_GAMEPAD_BUTTON_SOUTH);
+    r.menu.menu().click(6), r.button(SDL_GAMEPAD_BUTTON_SOUTH);
     HH_CHECK(r.button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) && r.calls.back() == native::input::ActionMap::menu_actions(true)[0] + "=rightshoulder");
     r.key(SDLK_RIGHT);
     HH_CHECK(r.isOpen());
