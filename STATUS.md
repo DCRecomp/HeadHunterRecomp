@@ -998,6 +998,12 @@ dizia só "falhou (codigo 1)". O limite passa a 10 minutos, a demora ganha uma m
 programas pesados e tente de novo) e o botão de cancelar vale durante a espera. Prova: `hh18_slow_compiler_setup_is_named`
 (demora, falha de verdade e cancelamento, com um `.bat` falso).
 
+## Versão 0.16.0 (2026-12-25, pedido do DCRecomp)
+
+Prepara a versão com os PRs #13 (quatro idiomas traduzidos), #16 (espera do Builder) e #17 (radar, som e Vulkan). O pacote será montado com `-Traducoes`; a publicação depende do aceite do PR e de um novo pedido do DCRecomp.
+
+Ficam fora `feat/mods-launcher` e `feat/hh15-11`. Não verificados: placas AMD e Intel, Dinofuel, campanha completa nos oito idiomas e comparação com um console.
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o

@@ -83,7 +83,7 @@ controle pausa o jogo e abre o menu, que também tem a opção de sair.
   os textos que são imagem (placas, partes do painel) não mudam. No menu, ou `HeadHunter.exe --idioma pt-br` (`en`, `de`, `fr`,
   `es`, `pt-br`, `ru`, `ja`, `zh`). Fica em `idioma.toml`; no RecompLauncher, *Game language*. O menu do programa usa o mesmo
   idioma; sem escolha, o do Windows.
-  Os quatro idiomas traduzidos entram depois da v0.15.0: ela só tem os do disco.
+  Os quatro idiomas traduzidos já estão incluídos nesta versão; a campanha completa neles ainda não foi verificada.
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
 ---
