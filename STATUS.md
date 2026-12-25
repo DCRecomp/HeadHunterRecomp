@@ -991,6 +991,13 @@ Publica o que os PRs #11 (mods só do disco 2) e #12 (idioma do jogo, com os tex
 não entram: ainda em investigação. Este passo muda só `VERSION`, o README e este texto. Ficam fora as traduções novas (PR #13) e o trabalho em andamento. A tag
 sai do merge deste PR; as conferências do pacote e o SHA-256 ficam na página da release.
 
+## Builder: espera pelo compilador (2026-12-24)
+
+Com o PC ocupado, a preparação do compilador (`vcvars64.bat`) passou do limite de 2 minutos numa atualização de teste, e a tela
+dizia só "falhou (codigo 1)". O limite passa a 10 minutos, a demora ganha uma mensagem própria (o compilador está instalado; feche
+programas pesados e tente de novo) e o botão de cancelar vale durante a espera. Prova: `hh18_slow_compiler_setup_is_named`
+(demora, falha de verdade e cancelamento, com um `.bat` falso).
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o
