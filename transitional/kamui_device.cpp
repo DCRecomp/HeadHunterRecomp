@@ -329,7 +329,7 @@ void fRegWriteNative(Sh4Context* c) {
             s.taCopy.clear();
             for (const nk::ListParam& p : s.list.params()) {
                 TaParam t;
-                t.list = p.list, t.words = p.words;
+                t.list = p.list, t.words = p.words, t.pass = p.pass;
                 std::memcpy(t.w, p.w, sizeof t.w);
                 s.taCopy.push_back(t);
             }

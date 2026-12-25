@@ -20,11 +20,12 @@ da entrada, deixaram de ser desenhados). As trocas sao amostras diferentes da me
 
 [[trecho]]
 nome = "tela de carga"
-estavel_de = 3888
+estavel_de = 3901
 estavel_ate = 3925
-estavel_trocas = 8
+estavel_trocas = 7
 logico_trocas = 0
 motivo = """Tela de carga antes da cena de abertura (anuncio do jogo, entrada em degraus a cada 4 VBlanks). No estavel \
 ela aparece enquanto a carga dura (leituras de arquivo de V3874 a V3923, tempo cobrado em ciclos estimados da \
-descompressao; o provedor nativo de arquivos entrega os dados na hora); no logico a carga e instantanea e a tela nao \
+descompressao; o provedor nativo de arquivos entrega os dados na hora; issue 10: com as duas passadas do quadro separadas, \
+a troca intermediaria de V3888 deixou de ser desenhada); no logico a carga e instantanea e a tela nao \
 chega a ser desenhada. Nenhum dos dois modos reproduz a duracao real do GD-ROM."""
