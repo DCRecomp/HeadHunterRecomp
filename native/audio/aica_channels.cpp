@@ -72,7 +72,11 @@ void AicaChannels::gains(Channel& c) {
 
 uint32_t AicaChannels::next_index(const Channel& c, uint32_t i, bool& valid) const {
     valid = true;
-    if (i + 1 < c.p.lea) return i + 1;  // LEA exclusivo
+    // LEA exclusivo. O ADPCM longo anda em grupos de 4 amostras: os 2 bits baixos da posicao nao entram na comparacao,
+    // entao um anel de 16384 aberto com LEA 16383 (o driver grava tamanho - 1) toca as 16384. Parar na 16383 perde um
+    // nibble por volta e o estado do decodificador deriva: um ronco grave que cresce e some (issue 10).
+    const uint32_t n = i + 1, cmp = c.p.pcms == 3 ? n & ~3u : n;
+    if (cmp < c.p.lea) return n;
     if (c.p.loop) return c.p.lsa;
     valid = false;  // sem laco: o canal acaba depois de LEA
     return i;

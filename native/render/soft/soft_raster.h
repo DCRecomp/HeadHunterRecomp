@@ -11,6 +11,8 @@
 // Aproximacoes (STATUS.md): sem fog, dither, mipmap, VQ, YUV, bump, dois volumes, volumes modificadores, buffers
 // secundarios (SRC/DST select) e escala do SCALER_CTL; empates de amostragem exatamente na fronteira de texels dependem
 // da precisao numerica.
+#include "render/frame_passes.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -31,6 +33,7 @@ struct Vertex {
 struct Tri {
     uint32_t list = 0, isp = 0, tsp = 0, tcw = 0;
     bool     tex = false, offset = false, gouraud = true;
+    uint32_t pass = 0;                           // passada do quadro (Frame::passes)
     uint32_t clipMode = 0;                       // PCW bits 17-16: 2 dentro, 3 fora do recorte
     int      cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;  // recorte do usuario em pixels (inclusivo)
     uint32_t texWidth = 0, texHeight = 0;        // tamanho quando nao cabe no TSP (troca acima de 1024); 0: o do TSP
@@ -45,7 +48,7 @@ struct Frame {
     uint32_t background = 0;  // RGB do plano de fundo
     float    background_depth = 0, cull_val = 0;
     uint32_t tex_stride = 0, pt_ref = 0, half_offset = 0, clamp_max = 0, clamp_min = 0;
-    bool     autosort = true;
+    FramePasses passes;  // as passadas e a ordenacao dos translucidos de cada uma
     bool     operator==(const Frame&) const = default;
 };
 

@@ -8,6 +8,7 @@
 
 #include "render/soft/soft_device.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -72,6 +73,7 @@ public:
 
     void feed(const ListParam& p) {
         const uint32_t pcw = p.w[0], type = pcw >> 29;
+        pass_              = std::min(p.pass, out_.cl.frame.passes.count - 1);  // sem passada propria: a ultima
         if (type == kEndOfList) {
             strip_break();
             return;
@@ -115,7 +117,7 @@ private:
     ListFrame& out_;
     uint32_t   stride_;
     Global     g_;
-    uint32_t   list_ = 0;
+    uint32_t   list_ = 0, pass_ = 0;
     int        cx0_ = 0, cy0_ = 0, cx1_ = 0, cy1_ = 0;
     std::vector<Vtx> strip_;          // os vertices do strip atual
     int32_t          open_ = -1;      // desenho aberto pelo strip atual
@@ -169,6 +171,7 @@ private:
     Prim base() const {
         Prim t;
         t.list     = list_;
+        t.pass     = pass_;
         t.isp      = g_.isp;
         t.tsp      = g_.tsp;
         t.tcw      = g_.tcw;
@@ -314,15 +317,16 @@ private:
 void ListSink::list_init() {
     params_.clear();
     bytes_ = 0;
-    list_ = -1, vertex64_ = false, pending_half_ = false;
+    list_ = -1, pass_ = 0, vertex64_ = false, pending_half_ = false;
 }
 
-void ListSink::list_continue() { list_ = -1; }
+void ListSink::list_continue() { list_ = -1, ++pass_; }
 
 void ListSink::push(const uint32_t* w, uint32_t words) {
     ListParam p;
     p.list  = uint32_t(list_ < 0 ? 0 : list_);
     p.words = words;
+    p.pass  = pass_;
     std::memcpy(p.w, w, words * 4);
     params_.push_back(p);
 }
@@ -379,6 +383,7 @@ void ListSink::build(const FrameParams& frame, uint32_t texture_stride, ListFram
 DrawState draw_state(const soft::Tri& t, uint32_t texture_handle) {
     DrawState s;
     s.list          = list_type(t.list);
+    s.pass          = uint8_t(t.pass);
     s.texture.value = t.tex ? texture_handle : 0;
     s.src           = Blend(t.tsp >> 29);
     s.dst           = Blend((t.tsp >> 26) & 7);

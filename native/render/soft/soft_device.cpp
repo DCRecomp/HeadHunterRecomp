@@ -43,7 +43,7 @@ uint32_t list_number(ListType l) {
 
 Tri tri_state(const DrawState& s, uint32_t tcw, uint32_t tex_w, uint32_t tex_h) {
     Tri t;
-    t.list = list_number(s.list);
+    t.list = list_number(s.list), t.pass = s.pass;
     t.isp  = (uint32_t(s.depth) << 29) | (uint32_t(s.cull) << 27) | (uint32_t(!s.depth_write) << 26);
     const uint32_t flt = uint32_t(s.filter);
     uint32_t       env = 0;
@@ -84,7 +84,7 @@ Frame tri_frame(const FrameParams& p, uint32_t tex_stride) {
     r.pt_ref           = uint32_t(std::lround(p.punch_through_ref * 255));  // byte / 255.f: a volta e exata
     r.half_offset      = (p.sample_center ? 1u : 0u) | (p.attribute_center ? 2u : 0u) | (p.texel_center ? 4u : 0u);
     r.clamp_max = p.clamp_max, r.clamp_min = p.clamp_min;
-    r.autosort  = p.translucent_autosort;
+    r.passes    = p.passes;
     return r;
 }
 

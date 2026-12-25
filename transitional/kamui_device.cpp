@@ -282,8 +282,7 @@ void renderList(Sh4Context* c) {
     const uint32_t                    w = s.fs.render_width(), h = s.fs.render_height();
     const native::render::FrameParams fp = nk::frame_params(s.fs, s.heap, w, h);
     static bool                       regionSeen = false, backgroundSeen = false;
-    if (nk::region_sort_differs(s.fs, s.heap, fp.translucent_autosort))
-        noteOnce(regionSeen, "Region Array com modo de ordenacao por tile diferente do global");
+    if (nk::region_passes_differ(s.fs, s.heap)) noteOnce(regionSeen, "Region Array com passadas diferentes entre os tiles");
     bool textured = false;
     nk::background_color(s.fs, s.heap, &textured);
     if (textured) noteOnce(backgroundSeen, "fundo com textura");
@@ -330,7 +329,7 @@ void fRegWriteNative(Sh4Context* c) {
             s.taCopy.clear();
             for (const nk::ListParam& p : s.list.params()) {
                 TaParam t;
-                t.list = p.list, t.words = p.words;
+                t.list = p.list, t.words = p.words, t.pass = p.pass;
                 std::memcpy(t.w, p.w, sizeof t.w);
                 s.taCopy.push_back(t);
             }

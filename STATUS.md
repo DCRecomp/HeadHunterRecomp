@@ -75,6 +75,30 @@ Atualizado em 2026-12-24. Este arquivo é a fonte autoritativa do checkpoint.
   na janela (`TimeProvider::finite_work`; ciclos, pontos de controle e entregas iguais) e o limite passa a 256 000 000. O
   laço que chama o `strlen` continua contando, então um laço preso ainda para (`hh15_laco_preso_que_chama_strlen_ainda_para`).
   O texto da parada diz agora as chamadas prováveis, lidas da pilha do jogo. Não medido: as áreas ainda não visitadas.
+- O radar do canto nunca aparecia, em nenhum renderizador (2026-12-24, issue 10; ocorre sem as mudanças do jogador, desde a
+  primeira área a pé). O jogo desenha cada quadro em duas passadas (Region Array tipo 2: 601 entradas, por tile a cena com
+  as translúcidas ordenadas por pixel e, mantendo a profundidade, o que vai por cima na ordem de submissão), separadas no TA
+  por `TA_LIST_CONT`. O projeto juntava as duas numa só, ordenada por pixel, e só avisava no log. O radar (8C0B2758) abre a
+  janela com um retângulo de profundidade ALWAYS atrás de tudo e desenha nela com GREATER: na passada juntada a cena o
+  escondia inteiro. Correção: as passadas entram na IR (`native/render/frame_passes.h`, `DrawState::pass`), no software, no
+  Vulkan (um render pass por passada), no decodificador do TA e no ListSink. Provas: cenas `duas_passadas_*` (software,
+  Vulkan e avaliador independente, com o controle numa passada só), `two_passes_draw_the_radar_window_over_the_scene`,
+  `region_array_passes`; roteiro do relato em Vulkan com o radar a pé, na moto, na cidade e nos dois treinos da LEILA. As
+  referências privadas de quadros com radar mudam (`HH_AREA1_HASHES`, `HH15_PRODUTO_HASHES`). Aproximação: o quadro inteiro
+  usa as passadas do primeiro tile (o jogo usa as mesmas em todos; se mudar, o log avisa). Não verificado: placa AMD, a
+  fábrica (Dinofuel) e a comparação com a imagem de um console.
+- O radar no Vulkan saía com até 9 níveis de diferença do software (R4 do `hh13_render`): a mistura fixa da GPU não arredonda
+  cada camada como ele. As translúcidas na ordem de submissão passam agora pelas listas por pixel, como as ordenadas, e
+  `resolve.comp` faz a comparação e a escrita de profundidade de cada uma. Provas: `ordem_70_camadas`, `ordem_140_camadas` e
+  `ordem_comparacoes` iguais ao software bit a bit. Limite: uma passada em ordem seguida de outra que usa a profundidade dela
+  fica na mistura da GPU (`duas_passadas_em_ordem`; o jogo não faz isso). `tools/dev/gera_spirv.ps1` gera os shaders.
+- O som de ambiente virava um ronco alto que crescia e sumia (2026-12-24, issue 10, item 2; ocorre sem as mudanças do
+  jogador). Dois defeitos do tocador nativo: (1) o anel de ADPCM longo aberto com LEA = tamanho - 1 tocava uma amostra a
+  menos por volta, e o decodificador derivava; (2) o salto do ADPCM não era limitado a 0x7FFF. No roteiro do relato, entre
+  150 e 200 s, o canal do ambiente saía com RMS de 7 199 a 7 701 e agora sai com 659 a 2 865. Provas:
+  `hh14_channels_adpcm_long_ring_open_lea` e `hh14_adpcm_jump_limit` (falham sem a correção). Não verificado: a Dinofuel (o
+  roteiro se afasta do que o jogador fez perto do VBlank 30 510 e não chega lá) e a escuta ao lado de um console. As
+  `faltas` do relatório do F5 são o jogo abaixo da velocidade, não este ronco.
 - O jogo usa YUV422 comprimido em VQ (2026-12-21, relato "Doesn't work past the first tunnel"): os cenários da mansão
   Stern, a área logo depois do primeiro túnel, têm três texturas 512x512 com TCW `580DECC4`, `580E0DC4` e `580E2EC4`
   (VQ, formato 3, twiddled). Nenhum decodificador do projeto lia YUV422 fora do modo linear, e o produto parava de

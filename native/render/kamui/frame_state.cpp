@@ -109,6 +109,18 @@ uint32_t background_color(const FrameState& fs, const TextureHeap& heap, bool* t
     return heap.word32(p);
 }
 
+namespace {
+// As passadas do quadro: as do Region Array (tipo 2) ou uma so, com a ordenacao do ISP_FEED_CFG (bit 0)
+FramePasses passes(const FrameState& fs, const TextureHeap& heap, bool* uniform = nullptr) {
+    const bool autosort = !(fs.reg(0x098) & 1);
+    if ((fs.reg(0x07C) >> 21) & 1)  // FPU_PARAM_CFG; REGION_BASE
+        return region_passes(fs.reg(0x02C) & 0x7FFFFC, autosort, [&](uint32_t a) { return heap.word32(a); }, uniform);
+    FramePasses p;
+    p.pass[0].autosort = autosort;
+    return p;
+}
+} // namespace
+
 FrameParams frame_params(const FrameState& fs, const TextureHeap& heap, uint32_t width, uint32_t height) {
     FrameParams f;
     f.width = width, f.height = height;
@@ -119,7 +131,7 @@ FrameParams frame_params(const FrameState& fs, const TextureHeap& heap, uint32_t
     f.fog_vertex_color     = fs.reg(0x0B4);           // FOG_COL_VERT
     f.fog_density          = fs.reg(0x0B8) & 0xFFFF;  // FOG_DENSITY
     f.punch_through_ref    = float(fs.reg(0x11C) & 0xFF) / 255.f;
-    f.translucent_autosort = !(fs.reg(0x098) & 1);  // ISP_FEED_CFG bit 0
+    f.passes               = passes(fs, heap);
     const uint32_t half    = fs.reg(0x080);         // HALF_OFFSET
     f.sample_center = half & 1, f.attribute_center = half & 2, f.texel_center = half & 4;
     f.small_cull = f32(fs.reg(0x078));  // FPU_CULL_VAL
@@ -127,16 +139,10 @@ FrameParams frame_params(const FrameState& fs, const TextureHeap& heap, uint32_t
     return f;
 }
 
-bool region_sort_differs(const FrameState& fs, const TextureHeap& heap, bool autosort) {
-    if (!((fs.reg(0x07C) >> 21) & 1)) return false;  // FPU_PARAM_CFG: Region Array tipo 1
-    uint32_t a = fs.reg(0x02C) & 0x7FFFFC;           // REGION_BASE; entradas de 6 palavras, a ultima com o bit 31
-    for (int n = 0; n < 4096; ++n, a += 24) {
-        const uint32_t ctrl    = heap.word32(a);
-        const bool     presort = (ctrl >> 29) & 1;
-        if (presort == autosort) return true;
-        if (ctrl >> 31) return false;
-    }
-    return false;
+bool region_passes_differ(const FrameState& fs, const TextureHeap& heap) {
+    bool uniform = true;
+    passes(fs, heap, &uniform);
+    return !uniform;
 }
 
 void write_framebuffer(const FrameState& fs, TextureHeap& heap, std::span<const uint32_t> image, uint32_t width,

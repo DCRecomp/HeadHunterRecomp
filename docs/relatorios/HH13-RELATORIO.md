@@ -121,6 +121,13 @@ contagens e métricas.
 - [x] Promoção na janela; headless e `hh-run` no legado; seleção explícita por `HH_KAMUI`.
 - [x] Revisão Codex registrada; regressão integral ok.
 
+### Depois da conclusão (2026-12-24, issue 10)
+
+O quadro do jogo tem duas passadas e o projeto desenhava uma: o radar ficava escondido (STATUS, "Fatos já verificados"). Com as
+passadas separadas, o radar e o HUD são translúcidas na ordem de submissão, que o Vulkan misturava com as contas fixas da GPU
+(até 9 níveis de diferença do software). Elas passam agora pelas mesmas listas por pixel do autosort, com a comparação e a
+escrita de profundidade feitas em `resolve.comp`; o R4 volta a exigir igualdade e a ter.
+
 ## 9. Próximos passos
 
 HH14 (áudio nativo) marcado `EM_ANDAMENTO` e iniciado automaticamente.

@@ -12,7 +12,10 @@ constexpr int kDiff[16] = {1, 3, 5, 7, 9, 11, 13, 15, -1, -3, -5, -7, -9, -11, -
 constexpr int kStep[16] = {230, 230, 230, 230, 307, 409, 512, 614, 230, 230, 230, 230, 307, 409, 512, 614};
 
 int16_t step(uint8_t nib, AicaAdpcmState& st) {
-    st.signal = std::clamp(st.signal + st.step * kDiff[nib & 15] / 8, -32768, 32767);
+    // a AICA limita cada salto a 0x7FFF; sem o limite, os sons do jogo gravados com saltos maiores ficam com um
+    // deslocamento permanente depois do primeiro golpe forte (issue 10)
+    const int jump = std::clamp(st.step * kDiff[nib & 15] / 8, -32767, 32767);
+    st.signal      = std::clamp(st.signal + jump, -32768, 32767);
     st.step   = std::clamp(st.step * kStep[nib & 15] / 256, 127, 24576);
     return int16_t(st.signal);
 }

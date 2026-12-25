@@ -133,6 +133,65 @@ std::vector<FidelityScene> fidelity_scenes() {
         s.probes.push_back({32, 32, rgb(red)});
         v.push_back(s);
     }
+    {  // duas passadas (Region Array tipo 2): a janela do radar abre atras de tudo e se desenha por cima da cena
+        auto s = base("duas_passadas_janela", "a segunda passada mantem a profundidade e segue a ordem de submissao: ALWAYS "
+                                              "abre uma janela no fundo e GREATER desenha nela; region_array_passes",
+                      0xFF000000);
+        s.cl.frame.passes.count            = 2;
+        s.cl.frame.passes.pass[1].autosort = false;
+        quad(s, opaque(), 0, 64, 2, 2, red);
+        quad(s, translucent(), 48, 64, 3, 3, 0x80000000 | rgb(blue));  // da cena, ordenada por pixel
+        auto win = translucent();
+        win.pass = 1, win.depth = DepthTest::Always, win.depth_write = true;
+        quad(s, win, 0, 32, 0.25f, 0.25f, 0x80000000 | rgb(blue));
+        auto in  = opaque();
+        in.list  = ListType::Translucent, in.pass = 1, in.depth = DepthTest::Greater;
+        quad(s, in, 16, 64, 0.5f, 0.5f, green);  // so na janela: fora dela a cena esta na frente
+        s.probes.push_back({8, 32, blend_rgb(rgb(blue), rgb(red), 0x80), 2});
+        s.probes.push_back({24, 32, rgb(green)});
+        s.probes.push_back({40, 32, rgb(red)});
+        s.probes.push_back({56, 32, blend_rgb(rgb(blue), rgb(red), 0x80), 2});
+        v.push_back(s);
+        // o controle: numa passada so (como era), a cena esconde a janela inteira
+        s.name = "duas_passadas_juntas", s.rule = "controle: as mesmas listas numa passada so, ordenada por pixel";
+        s.cl.frame.passes = {};
+        for (auto& d : s.cl.draws) d.state.pass = 0;
+        s.probes[0].rgb = s.probes[1].rgb = rgb(red);
+        v.push_back(s);
+    }
+    {  // as duas passadas ordenadas por pixel, a segunda sem a profundidade da primeira
+        auto s = base("duas_passadas_profundidade_limpa", "sem o bit 30 a passada comeca com a profundidade do fundo; as listas "
+                                                          "por pixel de uma passada nao entram na outra",
+                      0xFF000000);
+        s.cl.frame.passes.count              = 2;
+        s.cl.frame.passes.pass[1].keep_depth = false;
+        quad(s, opaque(), 0, 64, 2, 2, red);
+        quad(s, translucent(), 0, 64, 3, 3, 0x80000000 | rgb(blue));
+        auto t = translucent();
+        t.pass = 1;
+        quad(s, t, 0, 32, 1, 1, 0x80000000 | rgb(green));
+        const uint32_t first = blend_rgb(rgb(blue), rgb(red), 0x80);
+        s.probes.push_back({8, 32, blend_rgb(rgb(green), first, 0x80), 2});
+        s.probes.push_back({48, 32, first, 2});
+        v.push_back(s);
+    }
+    {  // a primeira passada na ordem de submissao escreve a profundidade que a segunda usa
+        auto s = base("duas_passadas_em_ordem", "a profundidade escrita pelas translucidas na ordem de submissao vale na passada "
+                                                "seguinte que a mantem",
+                      0xFF000000);
+        s.cl.frame.passes.count            = 2;
+        s.cl.frame.passes.pass[0].autosort = s.cl.frame.passes.pass[1].autosort = false;
+        quad(s, opaque(), 0, 64, 1, 1, red);
+        auto a = translucent();
+        a.depth = DepthTest::Greater, a.depth_write = true;
+        quad(s, a, 0, 32, 3, 3, 0x80000000 | rgb(blue));
+        auto b = a;
+        b.pass = 1;
+        quad(s, b, 0, 64, 2, 2, 0x80000000 | rgb(green));  // atras da azul; na frente da vermelha
+        s.probes.push_back({8, 32, blend_rgb(rgb(blue), rgb(red), 0x80), 2});
+        s.probes.push_back({48, 32, blend_rgb(rgb(green), rgb(red), 0x80), 2});
+        v.push_back(s);
+    }
     {  // punch-through: alfa >= ref passa; da frente para tras
         auto s = base("punch_through_limiar_e_ordem", "alfa >= PT_ALPHA_REF; frente para tras com >=, compare ignorado; "
                                                       "render_punch_through_alpha_ref, render_punch_through_front_to_back",

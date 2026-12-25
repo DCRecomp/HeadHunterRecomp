@@ -29,10 +29,14 @@ void prepare_frame(const CommandList& cl, PreparedFrame& out, bool exact, float 
     float       maxz  = std::isfinite(f.clear_depth) ? f.clear_depth : 0.f;
     float       minz  = std::isfinite(f.clear_depth) ? f.clear_depth : 0.f;
     uint32_t    seq   = 0;
-    for (ListType list : {ListType::Opaque, ListType::PunchThrough, ListType::Translucent}) {
-        const PassMode mode = mode_of(list, f.translucent_autosort);
+    // as passadas uma depois da outra, cada uma com as listas na ordem do hardware
+    constexpr ListType kLists[3] = {ListType::Opaque, ListType::PunchThrough, ListType::Translucent};
+    for (uint32_t phase = 0; phase < f.passes.count * 3; ++phase) {
+        const uint32_t pass = phase / 3;
+        const ListType list = kLists[phase % 3];
+        const PassMode mode = mode_of(list, f.passes.pass[pass].autosort);
         for (const Draw& d : cl.draws) {
-            if (d.state.list != list) continue;
+            if (d.state.list != list || d.state.pass != pass) continue;
             for (uint32_t k = 0; k + 3 <= d.vertex_count; ++k) {
                 ++seq;  // o software conta cada triangulo que tenta desenhar
                 const Vertex* v[3] = {&cl.vertices[d.first_vertex + k], &cl.vertices[d.first_vertex + k + 1],

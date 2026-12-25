@@ -6,6 +6,10 @@
 // Ate 128 camadas, uma ordenacao por insercao num vetor local (n^2 / 2 comparacoes em registradores, nao n^2 leituras
 // da memoria); acima, a selecao repetida (correta para qualquer n).
 // Cada mistura usa os fatores do proprio fragmento e e quantizada para 8 bits, como o software.
+// Listas na ordem de submissao (pre-sort; todos os fragmentos da passada com B_ORDERED): so a ordem de envio conta, e
+// cada fragmento faz a comparacao de profundidade do seu poligono contra o que os anteriores deixaram no pixel. blend:
+// bits 5-0 fatores, 6 B_ORDERED, 9-7 comparacao (a numeracao do ISP), 10 escreve a profundidade, 12-11 o 1/w dele contra
+// a profundidade do inicio da lista (0 menor, 1 igual, 2 maior), que vale ate alguem a escrever.
 layout(local_size_x = 8, local_size_y = 8) in;
 
 struct Frag {
@@ -45,11 +49,27 @@ vec4 mix_one(Frag f, vec4 d) {
     return quant(o);
 }
 
+// a ordem de mistura: 1/w e depois a submissao; nas listas na ordem de submissao, so ela
+float key(uint i, bool ordered) { return ordered ? 0.0 : frags[i].z; }
+
+bool  written = false;  // a profundidade do pixel ja foi escrita por um fragmento da lista
+float depth   = 0.0;
+
+vec4 apply(Frag f, vec4 d) {
+    if ((f.blend & 64u) != 0u) {
+        const uint rel = written ? (f.z < depth ? 0u : (f.z == depth ? 1u : 2u)) : (f.blend >> 11) & 3u;
+        if (((f.blend >> 7) & (1u << rel)) == 0u) return d;  // comparacao: bit 0 menor, 1 igual, 2 maior
+        if ((f.blend & 1024u) != 0u) written = true, depth = f.z;
+    }
+    return mix_one(f, d);
+}
+
 void main() {
     const uvec2 p = gl_GlobalInvocationID.xy;
     if (p.x >= pc.size.x || p.y >= pc.size.y) return;
     const uint first = head[p.y * width + p.x];
     if (first == 0xFFFFFFFFu) return;
+    const bool ordered = (frags[first].blend & 64u) != 0u;
     const uvec4 db = min(uvec4(floor(imageLoad(color, ivec2(p)) * 255.0 + 0.5)), uvec4(255u));  // RGBA; o byte / 255 do software
     vec4        d  = vec4(k255[db.r], k255[db.g], k255[db.b], k255[db.a]);
     uint len = 0u;  // diagnostico: o maior numero de camadas num pixel do quadro
@@ -65,7 +85,7 @@ void main() {
         uint  ss[128];
         uint  n = 0u;
         for (uint i = first; i != 0xFFFFFFFFu; i = frags[i].next) {
-            const float z = frags[i].z;
+            const float z = key(i, ordered);
             const uint  s = frags[i].seq;
             uint        j = n++;
             while (j > 0u && before(z, s, zs[j - 1u], ss[j - 1u])) {
@@ -74,7 +94,7 @@ void main() {
             }
             idx[j] = i, zs[j] = z, ss[j] = s;
         }
-        for (uint k = 0u; k < n; ++k) d = mix_one(frags[idx[k]], d);
+        for (uint k = 0u; k < n; ++k) d = apply(frags[idx[k]], d);
     } else {
         bool  have  = false;
         float lastZ = 0.0;
@@ -82,13 +102,13 @@ void main() {
         for (;;) {
             uint best = 0xFFFFFFFFu;
             for (uint i = first; i != 0xFFFFFFFFu; i = frags[i].next) {
-                if (have && !before(lastZ, lastS, frags[i].z, frags[i].seq)) continue;  // ja misturado
-                if (best == 0xFFFFFFFFu || before(frags[i].z, frags[i].seq, frags[best].z, frags[best].seq)) best = i;
+                if (have && !before(lastZ, lastS, key(i, ordered), frags[i].seq)) continue;  // ja misturado
+                if (best == 0xFFFFFFFFu || before(key(i, ordered), frags[i].seq, key(best, ordered), frags[best].seq)) best = i;
             }
             if (best == 0xFFFFFFFFu) break;
-            d     = mix_one(frags[best], d);
+            d     = apply(frags[best], d);
             have  = true;
-            lastZ = frags[best].z, lastS = frags[best].seq;
+            lastZ = key(best, ordered), lastS = frags[best].seq;
         }
     }
     imageStore(color, ivec2(p), d);

@@ -66,6 +66,13 @@ Ver o plano (seções "Fronteira" e "Fases D–F"). Pontos decisivos:
   - rejeitado: "LEA do Open = tamanho − 1 perde uma amostra" — é o próprio driver que grava `tamanho − 1`
     (`sub r2, r2, #1` em 0x3AFC) e, com LEA exclusivo, o hardware real também não toca a última amostra: o nativo
     reproduz o original.
+    **Corrigido em 24/12/2026 (issue 10):** vale para PCM e ADPCM curto, não para o ADPCM longo (PCMS 3), que anda em
+    grupos de 4 amostras: com LEA 16 383 o anel de ambiente toca as 16 384 amostras. O nativo pulava um nibble por volta.
+    Medido no som de ambiente do próprio jogo, 40 voltas: sem o salto, RMS 2 081 e média perto de zero; com o salto,
+    RMS 10 540 e média deslocada até −2 934. Teste `hh14_channels_adpcm_long_ring_open_lea`.
+  - **ADPCM, salto limitado a 0x7FFF (24/12/2026):** faltava no decodificador. Evidência nos dados: entre os sons do
+    jogo com saltos maiores que isso, três terminavam deslocados (médias finais 3 304, −791 e −928) e com o limite
+    terminam perto de zero (70, 0 e 9). Teste `hh14_adpcm_jump_limit`.
 
 ## 4. Comandos e resultados
 

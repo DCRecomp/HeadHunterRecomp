@@ -27,12 +27,14 @@ int rank(ListType t) {  // a ordem em que o PVR2 resolve as listas
 bool validate(const CommandList& cl, std::string* err) {
     if (cl.frame.width == 0 || cl.frame.height == 0 || cl.frame.width > 4096 || cl.frame.height > 4096)
         return fail(err, "quadro com dimensoes invalidas");
+    if (cl.frame.passes.count == 0 || cl.frame.passes.count > kMaxPasses) return fail(err, "quadro com passadas invalidas");
     const size_t nv = cl.vertices.size();
     for (size_t i = 0; i < cl.draws.size(); ++i) {
         const Draw& d = cl.draws[i];
         if (d.vertex_count < 3) return fail(err, "desenho " + std::to_string(i) + ": strip com menos de 3 vertices");
         if (size_t(d.first_vertex) + d.vertex_count > nv)
             return fail(err, "desenho " + std::to_string(i) + ": vertices fora do vetor");
+        if (d.state.pass >= cl.frame.passes.count) return fail(err, "desenho " + std::to_string(i) + ": passada fora do quadro");
         if (rank(d.state.list) > 2) return fail(err, "desenho " + std::to_string(i) + ": lista desconhecida");
     }
     for (size_t i = 0; i < cl.modifiers.size(); ++i) {
@@ -51,7 +53,10 @@ bool validate(const CommandList& cl, std::string* err) {
 std::vector<uint32_t> draw_order(const CommandList& cl) {
     std::vector<uint32_t> idx(cl.draws.size());
     for (uint32_t i = 0; i < idx.size(); ++i) idx[i] = i;
-    std::stable_sort(idx.begin(), idx.end(), [&](uint32_t a, uint32_t b) { return rank(cl.draws[a].state.list) < rank(cl.draws[b].state.list); });
+    std::stable_sort(idx.begin(), idx.end(), [&](uint32_t a, uint32_t b) { 
+        const DrawState &x = cl.draws[a].state, &y = cl.draws[b].state;
+        return x.pass != y.pass ? x.pass < y.pass : rank(x.list) < rank(y.list);
+    });
     return idx;
 }
 

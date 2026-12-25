@@ -33,6 +33,7 @@ enum : uint32_t { kEndOfList = 0, kUserClip = 1, kObjListSet = 2, kGlobal = 4, k
 
 struct State {
     int      list = -1;          // lista aberta (-1: nenhuma)
+    uint32_t pass = 0;           // passada: quantos TA_LIST_CONT desde o TA_LIST_INIT
     bool     vertex64 = false;   // vertices da lista/objeto atual tem 64 bytes
     bool     pendingHalf = false;
     TaParam  half;               // primeira metade de um parametro de 64 bytes
@@ -62,6 +63,7 @@ void push(const uint32_t* w, uint32_t words) {
     TaParam p;
     p.list  = uint32_t(g.list < 0 ? 0 : g.list);
     p.words = words;
+    p.pass  = g.pass;
     std::memcpy(p.w, w, words * 4);
     g_params.push_back(p);
 }
@@ -136,7 +138,7 @@ void ta_list_init() {
 
 uint32_t ta_bytes() { return g_bytesOverride ? *g_bytesOverride : g_bytes; }
 
-void ta_list_continue() { g.list = -1; }
+void ta_list_continue() { g.list = -1, ++g.pass; }
 
 const std::vector<TaParam>& ta_params() { return g_paramsOverride ? *g_paramsOverride : g_params; }
 void ta_set_override(const std::vector<TaParam>* params, const uint32_t* bytes) {
