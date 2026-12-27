@@ -83,7 +83,7 @@ controle pausa o jogo e abre o menu, que também tem a opção de sair.
   os textos que são imagem (placas, partes do painel) não mudam. No menu, ou `HeadHunter.exe --idioma pt-br` (`en`, `de`, `fr`,
   `es`, `pt-br`, `ru`, `ja`, `zh`). Fica em `idioma.toml`; no RecompLauncher, *Game language*. O menu do programa usa o mesmo
   idioma; sem escolha, o do Windows.
-  Os quatro idiomas traduzidos já estão incluídos nesta versão; a campanha completa neles ainda não foi verificada.
+  Os quatro idiomas traduzidos entraram na v0.16.0; a campanha completa neles ainda não foi verificada.
 - **Saves:** `Documentos\DC-Recomp\Head Hunter\saves`. Eles sobrevivem a reinstalar ou atualizar o jogo.
 
 ---
@@ -108,7 +108,9 @@ O que mais ajuda agora:
   reprodução; se ainda parar, grave com o F5 e abra uma issue.
 - **RecompLauncher, ao passar para a v0.14.0:** as três opções de vídeo voltam ao padrão uma vez, porque agora usam o mesmo arquivo
   do menu do jogo. Quem jogava em 4K precisa escolher de novo.
-- Os testes foram feitos só numa NVIDIA RTX 5080. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
+- Os nossos testes foram feitos só numa NVIDIA RTX 5080. Numa AMD (Ryzen 7 5700G com Radeon Vega 8), um jogador confirmou na v0.15.0 a
+  passagem por North District, Dinofuel e Factory Area e o uso de mods nos dois discos. O radar e o som corrigidos na v0.16.0 ainda não
+  foram conferidos em AMD. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
 - O menu ainda não tem proporção 16:9 (o jogo é 4:3) nem limite de FPS (o jogo roda sempre a 59,94).
 - **Traduções:** o alemão, o francês e o espanhol do disco têm avisos que passam da borda da tela, como no original. Achou um erro
   numa das traduções por IA? Abra uma issue com uma captura da tela.
