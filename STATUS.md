@@ -998,6 +998,31 @@ dizia só "falhou (codigo 1)". O limite passa a 10 minutos, a demora ganha uma m
 programas pesados e tente de novo) e o botão de cancelar vale durante a espera. Prova: `hh18_slow_compiler_setup_is_named`
 (demora, falha de verdade e cancelamento, com um `.bat` falso).
 
+## Versão 0.16.0 (2026-12-27, pedido do DCRecomp)
+
+Prepara a versão com os PRs #13 (quatro idiomas traduzidos), #16 (espera do Builder) e #17 (radar, som e mistura no Vulkan). Este passo
+muda só `VERSION`, o README e este texto. O pacote é montado com `-Traducoes`. A publicação depende do aceite do PR e de um novo pedido do
+DCRecomp. Ficam fora `feat/mods-launcher` e `feat/hh15-11`.
+
+**Referência de quadros (`HH_AREA1_HASHES`):** o #17 muda de propósito 38 dos 94 quadros do `newgame_area1`, e a referência privada do HH06
+(2026-10-25) ficou velha. Com ela, `hh08_arquivos`, `hh08_discos`, `hh09_tempo`, `hh10_controles` e `hh13_kamui` reprovam só na comparação com o
+arquivo. Conferido em 2026-12-27, com o mesmo roteiro:
+
+| Código | Referência do HH06 | Referência nova |
+|---|---|---|
+| antes do #17 (`dde51a1`) | 94 de 94 iguais | 56 de 94 |
+| `f479444`, Kamui nativo | 56 de 94 | 94 de 94 iguais |
+| `f479444`, Kamui legado | 56 de 94 | 94 de 94 iguais |
+
+Comparados em imagem, 35 quadros mudam na janela do radar (128x128) e em até 224 pixels fora dela, no painel; os outros 3 são telas escurecendo
+em que some um resto de texto do menu. O resto da imagem é igual ponto a ponto.
+
+**AMD:** na v0.15.0, um jogador confirmou numa Ryzen 7 5700G com Radeon Vega 8 a passagem por North District, Dinofuel e Factory Area
+(issue 10) e mods nos dois discos com uma tradução russa (issue 9). Isso não prova o radar e o som da 0.16.0, que faltam conferir em AMD.
+
+Não verificados: radar e som em AMD, Intel e na Dinofuel; campanha completa nos oito idiomas; tradução por falante nativo; comparação com
+um console.
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o
