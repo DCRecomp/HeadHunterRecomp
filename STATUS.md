@@ -1,6 +1,6 @@
 # STATUS — Head Hunter Recompiled
 
-Atualizado em 2026-12-24. Este arquivo é a fonte autoritativa do checkpoint.
+Atualizado em 2026-12-28. Este arquivo é a fonte autoritativa do checkpoint.
 
 ## Estado das etapas
 
@@ -1022,6 +1022,67 @@ em que some um resto de texto do menu. O resto da imagem é igual ponto a ponto.
 
 Não verificados: radar e som em AMD, Intel e na Dinofuel; campanha completa nos oito idiomas; tradução por falante nativo; comparação com
 um console.
+
+## Engasgos em vídeo integrado (2026-12-28, issue 10, pedido do DCRecomp)
+
+Relato: Ryzen 7 5700G com Radeon Vega 8, 1280x960, 44 a 47 FPS no fogo e na fumaça densos e, às vezes, na moto pela cidade.
+
+**Causa:** o tempo de GPU do shader do modo fiel (contas exatas em cada pixel do retângulo de cada triângulo, mais as listas de
+transparência). O jogo desenha a cada 2 VBlanks: CPU (cerca de 10 ms) mais GPU precisam caber em 33,3 ms. Acima de cerca de 24 ms de GPU, o
+VBlank com desenho atrasa e o outro sai em 1 a 2 ms: é o serrote do relato. Descartados: chamadas de desenho
+(25 a 58 lotes, sem relação com o tempo), criação de pipelines e envio de texturas (nenhum nos quadros lentos) e a espera do V-Sync.
+
+**Gravações F5 do jogador na Vega 8, anteriores à 0.16.0:** a de 24/12 (0.14.0, feita em `S22_GS`) tem, no pior trecho, GPU mediana de 28,1 ms e 46
+VBlanks/s; a de 25/12 (0.15.0, feita em `S26_FA`), 29,6 ms e 45,5 VBlanks/s. Mostram o mesmo mecanismo, mas a cena desses trechos não foi
+identificada: não são prova da cena que ele descreveu na 0.16.0, da qual não há gravação.
+
+**Mudança:** os candidatos de cada triângulo são cortados à forma dele, com folga de 1 pixel; o que está atrás das opacas sai antes das
+contas caras; o fragmento que não muda a imagem não entra nas listas; a divisão exata usa a estimativa da GPU corrigida com o resto inteiro;
+as listas são ordenadas a partir da ordem em que o jogo envia. A imagem não muda.
+
+**Medido** numa Radeon integrada de 2 CU (Ryzen 7 9700X), mais fraca que a Vega 8, em 1280x960. Quadros gravados do jogo, tempo de GPU mediano:
+
+| Cena | Antes | Depois |
+|---|---|---|
+| fogo (quadro 1500) | 108,3 ms | 56,9 ms |
+| fogo (quadro 1700) | 103,5 ms | 54,9 ms |
+| cidade (quadro 11000) | 89,8 ms | 46,9 ms |
+| moto (quadro 4000) | 36,4 ms | 25,4 ms |
+| moto na cidade (quadro 6000) | 36,4 ms | 25,9 ms |
+| menu | 15,7 ms | 12,4 ms |
+
+Janela de verdade com V-Sync, 3700 VBlanks, mediana / p95 (duas execuções antes, uma depois):
+
+| Trecho | | Antes | Depois |
+|---|---|---|---|
+| comum (desenhos 200 a 1000) | GPU | 24,3 / 36,8 e 25,2 / 36,8 ms | 18,0 / 29,1 ms |
+| | intervalo | 33,6 / 42,8 e 33,4 / 44,0 ms | 33,3 / 35,7 ms |
+| fogo (desenhos 1100 a 1790) | GPU | 98,5 / 142,9 e 100,3 / 126,7 ms | 56,9 / 72,6 ms |
+| | intervalo | 106,0 / 159,7 e 109,7 / 144,1 ms | 66,8 / 87,8 ms |
+| | desenhos por segundo (alvo 30) | 9,5 e 9,8 | 15,9 |
+
+O fogo continua abaixo do alvo nesta placa. Na Vega 8, a proporção levaria o pior trecho da gravação da 0.14.0 de cerca de 28 para 15 ms de GPU: é
+**estimativa**, não medida.
+
+**Imagem:** 50 quadros gravados em 4 resoluções internas (1, 1,5, 2 e 3 vezes), na AMD e na NVIDIA: 400 comparações iguais bit a bit.
+
+**Perda do dispositivo na AMD integrada (L9, já existia e continua):** nas trocas de cena dos desenhos 1043 e 1049, `vkQueueSubmit` devolve -4 de vez em
+quando. Com os programas de sobreposição do PC (OBS e RivaTuner) carregados: 5 de 15 execuções antes e 6 de 20 depois; a mudança não mostra piora. Sem
+eles, 1 de 8 (código antigo), com recuperação. Na maioria das perdas com eles, o jogo fecha com 0xC0000005 ao recriar o dispositivo, dentro de
+`vulkan-1.dll` ou da camada do RivaTuner; pode ser a destruição do dispositivo antigo ao mesmo tempo que a criação do novo (não provado). Repetir os mesmos quadros
+fora da janela 150 vezes e realocar os buffers a cada quadro não reproduzem a perda. A camada de validação só acusou dois avisos antigos, sem ligação provada: a
+barreira do preenchimento das listas entre passadas e as dependências diferentes de `pass_` e `passNext_`.
+
+As duas gravações do jogador na Vega 8 têm 0 falhas do Vulkan (0.14.0 e 0.15.0, 13 e 20 min). Isso não exclui a perda nela: a 0.16.0 não foi verificada.
+
+**Som:** há uma deriva lenta da média do som, não investigada.
+
+**Testes** (`2abe79a`, Ninja): gerais 94 de 101 na primeira rodada; `hh08_arquivos`, `hh08_discos`, `hh09_tempo`, `hh10_controles` e `hh13_kamui`
+passaram com a referência de quadros atual (a primeira rodada usou a antiga), e `hh15_produto_papeis` e o negativo dele só falham pelos nomes `.cpp.obj` do Ninja.
+GPU: 4 de 4 na NVIDIA; na AMD, só `post_all_effects_4k` passa do limite de 4 ms (14,3 ms; 15,6 ms no código anterior). O teste novo
+`render_vulkan_lists_skip_fragments_without_effect` falha sem o descarte dos fragmentos sem efeito.
+
+Não verificados: Vega 8 e outras GPUs integradas; causa da perda do dispositivo e da queda na recuperação.
 
 ## Decisões pendentes
 

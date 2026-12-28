@@ -70,8 +70,7 @@ void main() {
     const uint first = head[p.y * width + p.x];
     if (first == 0xFFFFFFFFu) return;
     const bool ordered = (frags[first].blend & 64u) != 0u;
-    const uvec4 db = min(uvec4(floor(imageLoad(color, ivec2(p)) * 255.0 + 0.5)), uvec4(255u));  // RGBA; o byte / 255 do software
-    vec4        d  = vec4(k255[db.r], k255[db.g], k255[db.b], k255[db.a]);
+    vec4 d = unorm8(min(floor(imageLoad(color, ivec2(p)) * 255.0 + 0.5), vec4(255.0)));  // RGBA; o byte / 255 do software
     uint len = 0u;  // diagnostico: o maior numero de camadas num pixel do quadro
     for (uint i = first; i != 0xFFFFFFFFu; i = frags[i].next) ++len;
     atomicMax(maxList, len);
@@ -84,17 +83,19 @@ void main() {
         float zs[128];
         uint  ss[128];
         uint  n = 0u;
+        // do mais proximo para o mais distante: a lista comeca pelo ultimo que chegou, e o jogo quase sempre envia do
+        // fundo para a frente, entao cada um costuma ja cair no fim do vetor, sem empurrar os outros
         for (uint i = first; i != 0xFFFFFFFFu; i = frags[i].next) {
             const float z = key(i, ordered);
             const uint  s = frags[i].seq;
             uint        j = n++;
-            while (j > 0u && before(z, s, zs[j - 1u], ss[j - 1u])) {
+            while (j > 0u && before(zs[j - 1u], ss[j - 1u], z, s)) {
                 idx[j] = idx[j - 1u], zs[j] = zs[j - 1u], ss[j] = ss[j - 1u];
                 --j;
             }
             idx[j] = i, zs[j] = z, ss[j] = s;
         }
-        for (uint k = 0u; k < n; ++k) d = apply(frags[idx[k]], d);
+        while (n > 0u) d = apply(frags[idx[--n]], d);
     } else {
         bool  have  = false;
         float lastZ = 0.0;

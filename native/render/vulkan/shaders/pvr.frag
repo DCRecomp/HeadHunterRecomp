@@ -14,7 +14,7 @@
 // pesos na amostra dos atributos (HALF_OFFSET bit 1), correcao de perspectiva com divisao corretamente arredondada
 // e as mesmas somas na mesma ordem (exact.glsl: divisao exata, c / 255 exato, o ambiente FP do software quando o
 // dispositivo o oferece). `precise` impede fusao e reassociacao. Os candidatos sao o retangulo envolvente do
-// triangulo (frame_prep, o mesmo laco do software): a cobertura e decidida aqui, nao pelo raster da GPU. Sem
+// triangulo cortado com folga de um pixel (frame_prep): a cobertura e decidida aqui, nao pelo raster da GPU. Sem
 // F_EXACT (as resolucoes maiores do N7c), os atributos vem da interpolacao da GPU.
 #ifdef AUTOSORT
 // segundo subpasso: a profundidade das opacas e punch-through chega como anexo de entrada; o >= forcado do autosort e
@@ -70,7 +70,7 @@ layout(location = 0) out vec4 outColor;
 #endif
 
 vec4 argb(uint c) {  // c / 255 do decodificador do TA (RGBA aqui)
-    return vec4(k255[(c >> 16) & 0xFFu], k255[(c >> 8) & 0xFFu], k255[c & 0xFFu], k255[c >> 24]);
+    return unorm8(vec4(float((c >> 16) & 0xFFu), float((c >> 8) & 0xFFu), float(c & 0xFFu), float(c >> 24)));
 }
 
 int floormod(int v, int n) {  // sem o % de negativos (indefinido no GLSL)
@@ -90,8 +90,7 @@ vec4 texel(int x, int y) {  // RGBA, com o c / 255 do software
     const ivec2 n = ivec2(pc.texSize);
     const ivec2 c = ivec2(wrapc(x, n.x, (pc.flags & F_CLAMP_U) != 0u, (pc.flags & F_FLIP_U) != 0u),
                           wrapc(y, n.y, (pc.flags & F_CLAMP_V) != 0u, (pc.flags & F_FLIP_V) != 0u));
-    const uvec4 t = min(uvec4(floor(texelFetch(tex, c, 0) * 255.0 + 0.5)), uvec4(255u));  // o byte guardado
-    return vec4(k255[t.r], k255[t.g], k255[t.b], k255[t.a]);
+    return unorm8(min(floor(texelFetch(tex, c, 0) * 255.0 + 0.5), vec4(255.0)));  // o byte guardado
 }
 
 float fw(uint i) { return uintBitsToFloat(triW[i]); }
@@ -102,8 +101,9 @@ bool topLeft(vec2 p, vec2 q, float area) {
     return (dy == 0.0 && dx < 0.0) || dy > 0.0;
 }
 
-// Raster::draw para um pixel: cobertura, z (1/w) e os atributos; false = o software nao cobre o pixel
-bool exact(ivec2 pix, out float z, out vec4 col, out vec3 off, out vec2 uv) {
+// Raster::draw para um pixel, em duas partes: aqui a cobertura, o z (1/w) e os pesos dos atributos; false = o software nao
+// cobre o pixel. A maior parte do retangulo cai aqui, antes das contas caras
+bool cover(ivec2 pix, out float z, out vec3 m) {
     const uint t = fTri * kTriWords;
     const vec2 a = vec2(fw(t), fw(t + 1u)), b = vec2(fw(t + 2u), fw(t + 3u)), c = vec2(fw(t + 4u), fw(t + 5u));
     const float az = fw(t + 6u), bz = fw(t + 7u), cz = fw(t + 8u), inv = fw(t + 9u);
@@ -130,6 +130,16 @@ bool exact(ivec2 pix, out float z, out vec4 col, out vec3 off, out vec2 uv) {
         m1 = ((c.x - qx) * (a.y - qy) - (a.x - qx) * (c.y - qy)) * inv;
         m2 = 1.0 - m0 - m1;
     }
+    z = zz;
+    m = vec3(m0, m1, m2);
+    return true;
+}
+
+// os atributos do pixel coberto, com a correcao de perspectiva
+void attributes(vec3 m, out vec4 col, out vec3 off, out vec2 uv) {
+    const uint  t  = fTri * kTriWords;
+    const float az = fw(t + 6u), bz = fw(t + 7u), cz = fw(t + 8u);
+    const float m0 = m.x, m1 = m.y, m2 = m.z;
     precise float zt = m0 * az + m1 * bz + m2 * cz;
     precise float p0 = crdiv(m0 * az, zt), p1 = crdiv(m1 * bz, zt), p2 = crdiv(m2 * cz, zt);
     const vec4 ca = argb(triW[t + 16u]), cb = argb(triW[t + 17u]), cc = argb(triW[t + 18u]);
@@ -144,9 +154,31 @@ bool exact(ivec2 pix, out float z, out vec4 col, out vec3 off, out vec2 uv) {
     precise float u = p0 * fw(t + 10u) + p1 * fw(t + 12u) + p2 * fw(t + 14u);
     precise float v = p0 * fw(t + 11u) + p1 * fw(t + 13u) + p2 * fw(t + 15u);
     uv = vec2(u, v);
-    z  = zz;
-    return true;
 }
+
+// a profundidade como o anexo a guarda. Modo fiel: o 1/w do software, deslocado e escalado como os vertices (a escala e
+// potencia de 2); com VK_EXT_depth_range_unrestricted, o proprio 1/w (as comparacoes do software, inclusive com 1/w negativo)
+float stored_depth(float z) {
+    return (pc.flags & F_RAW_DEPTH) != 0u ? z
+           : ((pc.flags & F_EXACT) != 0u ? clamp((z - pc.depthBias) * pc.depthScale, 0.0, 1.0) : gl_FragCoord.z);
+}
+
+#ifdef AUTOSORT
+// A mistura deste fragmento devolve o destino intacto, seja ele qual for? A soma do que ele acrescenta com o que tira do
+// destino (que ja e um valor de 8 bits) fica abaixo de meio nivel (0.49 / 255: a folga cobre o arredondamento das contas), e
+// a quantizacao de resolve.comp volta ao mesmo byte. E a borda vazia da fumaca e do fogo. Um NaN responde nao.
+bool no_effect(vec4 s, uint blend) {
+    const uint sf = (blend >> 3) & 7u, df = blend & 7u;
+    vec4 add = abs(s);
+    if (sf == 0u) add *= 0.0;
+    if (sf == 4u) add *= abs(s.a);
+    if (sf == 5u) add *= abs(1.0 - s.a);
+    if (df == 5u) add += abs(s.a);
+    else if (df == 3u) add += abs(s);
+    else if (df != 1u) return false;
+    return all(lessThan(add, vec4(0.49 / 255.0)));
+}
+#endif
 
 void main() {
     const ivec2 p = ivec2(gl_FragCoord.xy);
@@ -155,7 +187,13 @@ void main() {
     vec3  off;
     vec2  uv;
     if ((pc.flags & F_EXACT) != 0u) {
-        if (!exact(p, z, col, off, uv)) discard;
+        vec3 m;
+        if (!cover(p, z, m)) discard;
+#ifdef AUTOSORT
+        // atras das opacas: nada a fazer, e as contas dos atributos e da textura ficam por fazer
+        if ((pc.blend & 64u) == 0u && !(stored_depth(z) >= subpassLoad(depthIn).r)) discard;
+#endif
+        attributes(m, col, off, uv);
     } else {
         // HALF_OFFSET bit 1 diferente do bit 0: as entradas sem perspectiva sao lineares na tela, a derivada fina as
         // leva meio pixel (antes de qualquer descarte)
@@ -203,14 +241,14 @@ void main() {
     }
     if ((pc.flags & F_CLAMP) != 0u) o = min(max(o, argb(pc.clampMin)), argb(pc.clampMax));
     const uint mode = (pc.flags >> 17) & 3u;
-    if (mode == 1u && q8(o.a) < pc.ptRef) discard;
+    if (mode == 1u && uint(q8(o.a)) < pc.ptRef) discard;
 #ifdef AUTOSORT
-    const float zd = (pc.flags & F_RAW_DEPTH) != 0u ? z
-                     : ((pc.flags & F_EXACT) != 0u ? clamp((z - pc.depthBias) * pc.depthScale, 0.0, 1.0) : gl_FragCoord.z);
+    const float zd  = stored_depth(z);
     const float dst = subpassLoad(depthIn).r;
     uint blend = pc.blend;
     if ((blend & 64u) != 0u) blend |= (zd < dst ? 0u : (zd == dst ? 1u : 2u)) << 11;  // B_ORDERED: decidido no resolve
     else if (!(zd >= dst)) return;
+    if ((blend & 1024u) == 0u && no_effect(o, blend)) return;  // 1024: escreve a profundidade da lista ordenada
     const uint i = atomicAdd(count, 1u);
     if (i >= capacity) {
         atomicAdd(overflow, 1u);
@@ -222,10 +260,7 @@ void main() {
     frags[i].blend = blend;
     frags[i].next  = atomicExchange(head[uint(p.y) * width + uint(p.x)], i);
 #else
-    // modo fiel: a profundidade do software (1/w, deslocado e escalado como os vertices: a escala e potencia de 2)
-    // com VK_EXT_depth_range_unrestricted, o proprio 1/w (as comparacoes do software, inclusive com 1/w negativo)
-    gl_FragDepth = (pc.flags & F_RAW_DEPTH) != 0u ? z
-                 : ((pc.flags & F_EXACT) != 0u ? clamp((z - pc.depthBias) * pc.depthScale, 0.0, 1.0) : gl_FragCoord.z);
+    gl_FragDepth = stored_depth(z);
     outColor     = mode == 2u ? o : quant(o);
 #endif
 }

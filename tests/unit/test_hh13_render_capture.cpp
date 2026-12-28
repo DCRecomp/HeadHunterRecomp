@@ -668,7 +668,8 @@ HH_TEST(render_capture_vulkan_failures_fall_back_to_software) {
 }
 
 // Diagnostico (nao roda sem a variavel): HH_RENDER_IR_REPRODUZIR=<arquivo de HH_RENDER_IR_GUARDAR> reproduz o render
-// gravado no dispositivo de HH_VULKAN_GPU, HH_RENDER_IR_VEZES vezes (padrao 3). Se o dispositivo falhar, procura por
+// gravado no dispositivo de HH_VULKAN_GPU, HH_RENDER_IR_VEZES vezes (padrao 3), na escala HH_RENDER_IR_ESCALA (padrao 1);
+// mostra o tempo de cada render (mediana e pior, sem o primeiro) e a imagem (a exibida e a da resolucao interna). Se o dispositivo falhar, procura por
 // bissecao o menor prefixo de desenhos que ainda falha (um dispositivo novo por tentativa) e mostra o desenho culpado.
 HH_TEST(render_vulkan_replay_dump) {
     const char* path = std::getenv("HH_RENDER_IR_REPRODUZIR");
@@ -694,26 +695,42 @@ HH_TEST(render_vulkan_replay_dump) {
             }
             h.push_back(r.value());
         }
+        const char* sv    = std::getenv("HH_RENDER_IR_ESCALA");
+        const float scale = sv ? float(std::atof(sv)) : 1.f;
+        d->set_scale(scale);
+        std::vector<double> gpu;
         nr::CommandList c = cl;
         c.draws.resize(draws);
         for (auto& dr : c.draws)
             if (dr.state.texture) dr.state.texture = h[dr.state.texture.value - 1];
-        uint64_t hash = 0;
+        uint64_t hash = 0, bigHash = 0xCBF29CE484222325ull;
         for (int i = 0; i < times; ++i) {
-            std::vector<uint32_t> img;
+            std::vector<uint32_t> img, big;
             uint32_t              w = 0, hh = 0;
+            const double          before = d->stats().gpu_ms_total;
             if (!d->submit(c).ok() || !d->read_frame(img, w, hh).ok()) {
                 *why = d->stats().last_error;
                 return false;
             }
+            if (i || times == 1) gpu.push_back(d->stats().gpu_ms_total - before);  // o primeiro cria pipelines e listas
+            if (uint32_t iw = 0, ih = 0; scale != 1.f && !i)
+                if (const uint64_t seq = d->last_slot(iw, ih); seq && d->read_slot(seq, 0, ih, big, w))
+                    for (uint32_t px : big) bigHash = (bigHash ^ px) * 0x100000001B3ull;
             uint64_t hv = 0xCBF29CE484222325ull;
             for (uint32_t px : img) hv = (hv ^ px) * 0x100000001B3ull;
             if (i && hv != hash) std::fprintf(stderr, "  imagem diferente entre repeticoes (%d)\n", i);
             hash = hv;
         }
-        std::fprintf(stderr, "  %zu desenhos x %d: ok (GPU pior %.1f ms, camadas %llu), imagem %016llX\n", draws, times,
-                     d->stats().gpu_ms_max, static_cast<unsigned long long>(d->stats().max_layers),
-                     static_cast<unsigned long long>(hash));
+        std::sort(gpu.begin(), gpu.end());
+        const auto& st = d->stats();
+        std::fprintf(stderr,
+                     "  %zu desenhos x %d: ok (GPU mediana %.2f ms, pior %.2f ms; desenho %.2f ms, resolucao %.2f ms; camadas %llu, fragmentos por render %llu, "
+                     "refeitos %llu, lotes %llu, triangulos %llu), imagem %016llX, interna %016llX\n",
+                     draws, times, gpu[gpu.size() / 2], gpu.back(), st.raster_ms_total / times, st.resolve_ms_total / times, static_cast<unsigned long long>(st.max_layers),
+                     static_cast<unsigned long long>(st.fragments / uint64_t(times)),
+                     static_cast<unsigned long long>(st.fragment_retries), static_cast<unsigned long long>(st.batches / uint64_t(times)),
+                     static_cast<unsigned long long>(st.triangles / uint64_t(times)), static_cast<unsigned long long>(hash),
+                     static_cast<unsigned long long>(bigHash));
         return true;
     };
     const char* v     = std::getenv("HH_RENDER_IR_VEZES");

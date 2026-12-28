@@ -149,6 +149,11 @@ public:
         if (!ok(f_.vkAllocateCommandBuffers(dev_, &cai, &cmd_), "vkAllocateCommandBuffers", error)) return false;
         VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
         if (!ok(f_.vkCreateFence(dev_, &fci, nullptr, &fence_), "vkCreateFence", error)) return false;
+        if (tsPeriod_ > 0) {  // sem ela, so falta a divisao do tempo de GPU no diagnostico
+            VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+            qi.queryType = VK_QUERY_TYPE_TIMESTAMP, qi.queryCount = 1 + 2 * kMaxPasses;
+            if (f_.vkCreateQueryPool(dev_, &qi, nullptr, &times_) == VK_SUCCESS) ++g_live;
+        }
         ++g_live;
         return layouts(error);
     }
@@ -508,6 +513,7 @@ public:
 private:
     VkCommandPool    pool_ = VK_NULL_HANDLE;
     VkCommandBuffer  cmd_ = VK_NULL_HANDLE;
+    VkQueryPool     times_ = VK_NULL_HANDLE;  // tempo de GPU do quadro, por parte
     VkFence          fence_ = VK_NULL_HANDLE;
     uint64_t         pipelinesCreated_ = 0;  // diagnostico HH_VK_LENTOS
     VulkanStats      st_;
@@ -1073,6 +1079,12 @@ private:
         VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
         bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         f_.vkBeginCommandBuffer(cmd_, &bi);
+        uint32_t   marks = 0;  // timestamps: o inicio e, por passada, o fim dos desenhos e o fim da resolucao
+        const auto mark  = [&] {
+            if (times_) f_.vkCmdWriteTimestamp(cmd_, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, times_, marks++);
+        };
+        if (times_) f_.vkCmdResetQueryPool(cmd_, times_, 0, 1 + 2 * kMaxPasses);
+        mark();
         // envios de textura pendentes
         for (const Upload& u : uploads_) {
             Tex* t = u.tex == dummyId_ ? &dummy_ : &texs_[u.tex];
@@ -1179,6 +1191,7 @@ private:
         if (!second) f_.vkCmdNextSubpass(cmd_, VK_SUBPASS_CONTENTS_INLINE);
         f_.vkCmdEndRenderPass(cmd_);  // cor em GENERAL (dependencia externa: compute e transferencia)
         bound = VK_NULL_HANDLE;
+        mark();
         if (sorted) {
             f_.vkCmdBindPipeline(cmd_, VK_PIPELINE_BIND_POINT_COMPUTE, resolve_);
             f_.vkCmdBindDescriptorSets(cmd_, VK_PIPELINE_BIND_POINT_COMPUTE, compLayout_, 0, 1, &resolveSet_, 0, nullptr);
@@ -1189,6 +1202,7 @@ private:
                          VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT);
             resolvedBefore = true;
         }
+        mark();
         }  // passadas
         bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
                       VK_ACCESS_TRANSFER_READ_BIT);
@@ -1266,6 +1280,9 @@ private:
         }
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         st_.gpu_ms_total += ms, st_.gpu_ms_max = std::max(st_.gpu_ms_max, ms);
+        if (uint64_t ts[1 + 2 * kMaxPasses]; marks && f_.vkGetQueryPoolResults(dev_, times_, 0, marks, marks * 8, ts, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS)
+            for (uint32_t i = 1; i < marks; ++i)
+                (i & 1 ? st_.raster_ms_total : st_.resolve_ms_total) += double(timestamp_delta(ts[i - 1], ts[i], tsBits_)) * tsPeriod_ / 1e6;
         uploads_.clear();  // ja copiados (uma nova tentativa do quadro nao os repete)
         return {};
     }
@@ -1302,6 +1319,7 @@ private:
             for (VkDescriptorSetLayout l : {texLayout_, fragLayout_, resolveLayout_})
                 if (l) f_.vkDestroyDescriptorSetLayout(dev_, l, nullptr), --g_live;
             if (fence_) f_.vkDestroyFence(dev_, fence_, nullptr), --g_live;
+            if (times_) f_.vkDestroyQueryPool(dev_, times_, nullptr), --g_live;
             if (pool_) f_.vkDestroyCommandPool(dev_, pool_, nullptr), --g_live;
             f_.vkDestroyDevice(dev_, nullptr), --g_live;
             dev_ = VK_NULL_HANDLE;

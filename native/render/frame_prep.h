@@ -36,7 +36,7 @@ enum class PassMode : uint8_t { Opaque = 0, PunchThrough = 1, TranslucentOrdered
 struct Batch {
     PassMode  mode = PassMode::Opaque;
     DrawState state;
-    uint32_t  first = 0, count = 0;  // vertices (3 por triangulo; 6 no modo fiel, o retangulo)
+    uint32_t  first = 0, count = 0;  // vertices (3 por triangulo; no modo fiel, o leque dos candidatos)
     bool      scissor = false;       // recorte "dentro": so o retangulo do estado
 };
 
@@ -60,7 +60,9 @@ struct PreparedFrame {
 
 // exact = modo fiel: cada triangulo vira o RETANGULO envolvente em pixels inteiros (o mesmo laco do software:
 // x de floor(min) a ceil(max), limitado ao quadro e ao recorte "dentro") e o shader decide a cobertura com as contas
-// do software, independente da rasterizacao da GPU. Sem exact: os proprios triangulos (melhorias do N7c).
+// do software, independente da rasterizacao da GPU. O retangulo de um triangulo grande e cortado rente a ele, com folga de
+// um pixel: os pixels cobertos sao os mesmos e a GPU nao faz as contas nos que nunca seriam cobertos.
+// Sem exact: os proprios triangulos (melhorias do N7c).
 // scale (N7c, resolucao interna): o alvo tem round(largura x scale) x round(altura x scale) pixels; as posicoes dos
 // vertices enviados a GPU sao multiplicadas por scale (no modo fiel, o retangulo envolvente vira o retangulo dos
 // pixels do alvo que o cobrem) e o shader amostra as contas do software nos pontos do alvo levados de volta as
