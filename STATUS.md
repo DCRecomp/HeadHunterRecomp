@@ -1028,9 +1028,13 @@ um console.
 Relato: Ryzen 7 5700G com Radeon Vega 8, 1280x960, 44 a 47 FPS no fogo e na fumaça densos e, às vezes, na moto pela cidade.
 
 **Causa:** o tempo de GPU do shader do modo fiel (contas exatas em cada pixel do retângulo de cada triângulo, mais as listas de
-transparência). O jogo desenha a cada 2 VBlanks: CPU (cerca de 10 ms) mais GPU precisam caber em 33,3 ms. Na gravação do jogador, a GPU
-passa de 24 ms nos trechos lentos, e o VBlank com desenho demora enquanto o outro sai em 1 a 2 ms: é o serrote do relato. Descartados: chamadas de desenho
+transparência). O jogo desenha a cada 2 VBlanks: CPU (cerca de 10 ms) mais GPU precisam caber em 33,3 ms. Acima de cerca de 24 ms de GPU, o
+VBlank com desenho atrasa e o outro sai em 1 a 2 ms: é o serrote do relato. Descartados: chamadas de desenho
 (25 a 58 lotes, sem relação com o tempo), criação de pipelines e envio de texturas (nenhum nos quadros lentos) e a espera do V-Sync.
+
+**Gravações F5 do jogador na Vega 8, anteriores à 0.16.0:** a de 24/12 (0.14.0, feita em `S22_GS`) tem, no pior trecho, GPU mediana de 28,1 ms e 46
+VBlanks/s; a de 25/12 (0.15.0, feita em `S26_FA`), 29,6 ms e 45,5 VBlanks/s. Mostram o mesmo mecanismo, mas a cena desses trechos não foi
+identificada: não são prova da cena que ele descreveu na 0.16.0, da qual não há gravação.
 
 **Mudança:** os candidatos de cada triângulo são cortados à forma dele, com folga de 1 pixel; o que está atrás das opacas sai antes das
 contas caras; o fragmento que não muda a imagem não entra nas listas; a divisão exata usa a estimativa da GPU corrigida com o resto inteiro;
@@ -1057,7 +1061,7 @@ Janela de verdade com V-Sync, 3700 VBlanks, mediana / p95 (duas execuções ante
 | | intervalo | 106,0 / 159,7 e 109,7 / 144,1 ms | 66,8 / 87,8 ms |
 | | desenhos por segundo (alvo 30) | 9,5 e 9,8 | 15,9 |
 
-O fogo continua abaixo do alvo nesta placa. Na Vega 8, a proporção levaria os piores trechos de cerca de 28 para 15 ms de GPU: é
+O fogo continua abaixo do alvo nesta placa. Na Vega 8, a proporção levaria o pior trecho da gravação da 0.14.0 de cerca de 28 para 15 ms de GPU: é
 **estimativa**, não medida.
 
 **Imagem:** 50 quadros gravados em 4 resoluções internas (1, 1,5, 2 e 3 vezes), na AMD e na NVIDIA: 400 comparações iguais bit a bit.
@@ -1069,7 +1073,14 @@ eles, 1 de 8 (código antigo), com recuperação. Na maioria das perdas com eles
 fora da janela 150 vezes e realocar os buffers a cada quadro não reproduzem a perda. A camada de validação só acusou dois avisos antigos, sem ligação provada: a
 barreira do preenchimento das listas entre passadas e as dependências diferentes de `pass_` e `passNext_`.
 
+As duas gravações do jogador na Vega 8 têm 0 falhas do Vulkan (0.14.0 e 0.15.0, 13 e 20 min). Isso não exclui a perda nela: a 0.16.0 não foi verificada.
+
 **Som:** há uma deriva lenta da média do som, não investigada.
+
+**Testes** (`2abe79a`, Ninja): gerais 94 de 101 na primeira rodada; `hh08_arquivos`, `hh08_discos`, `hh09_tempo`, `hh10_controles` e `hh13_kamui`
+passaram com a referência de quadros atual (a primeira rodada usou a antiga), e `hh15_produto_papeis` e o negativo dele só falham pelos nomes `.cpp.obj` do Ninja.
+GPU: 4 de 4 na NVIDIA; na AMD, só `post_all_effects_4k` passa do limite de 4 ms (14,3 ms; 15,6 ms no código anterior). O teste novo
+`render_vulkan_lists_skip_fragments_without_effect` falha sem o descarte dos fragmentos sem efeito.
 
 Não verificados: Vega 8 e outras GPUs integradas; causa da perda do dispositivo e da queda na recuperação.
 
