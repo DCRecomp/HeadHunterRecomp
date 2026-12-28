@@ -3,6 +3,7 @@
 // sinteticos: nada aqui vem do disco.
 #include "test.h"
 
+#include "localization/font_extension.h"
 #include "localization/game_codepage.h"
 #include "localization/game_texts.h"
 #include "localization/locale.h"
@@ -89,6 +90,52 @@ HH_TEST(idiomas_csv) {
     t = translate_file(TextFile::Inventory, "Red door;x\nBlue door;x", n, o);
     HH_CHECK(t.translated == 1 && t.rejected == 1 && t.text == std::u32string(31, U'a') + U";x\nBlue door;x");
     HH_CHECK(translate_file(TextFile::Csv0, "", p, o).text.empty());
+}
+
+// O jogo guarda os textos do CSV numa tabela pelo hash dos 10 primeiros bytes da chave, com sinal: um byte acima de 0x7F
+// escrevia fora dela. Em japones e chines o espaco da chave virava 0xA0 e o jogo parava ao carregar o L.E.I.L.A. Office.
+HH_TEST(idiomas_csv_key_keeps_the_disc_bytes) {
+    for (const char32_t from : {U'\u0430', U'\u4E00'}) {  // um e dois bytes por letra
+        TextPack p                       = pack({{"Big red door", std::u32string{from, U' ', char32_t(from + 1)}}});
+        for (char32_t c : many(from, from == U'\u4E00' ? 600 : 2)) p.texts["x"] += c;
+        const CodePage    c = CodePage::make(p.chars());
+        const auto        t = translate_file(TextFile::Csv1, "Big red door;Big red door;Grosse Tuer", p, opts(c));
+        const std::string b = c.encode(t.text);
+        HH_CHECK(c.wide() == (from == U'\u4E00') && t.translated == 1);
+        HH_CHECK(b.rfind("Big red door;", 0) == 0);
+        HH_CHECK(b.substr(13, b.find(';', 13) - 13) == c.encode(std::u32string{from, U' ', char32_t(from + 1)}));  // o texto, com o espaco visivel
+    }
+}
+
+// Os modelos do jogo (os nomes do mapa da cidade) usam a textura da fonte com UVs proprias: as da tabela nao podem mudar,
+// a original fica no canto da folha e so as letras novas ficam fora dela.
+HH_TEST(idiomas_font_keeps_original_uvs) {
+    const FontSpec& f = *find_game_font("Font_Estile");
+    const float     W = float(f.texture.width), H = float(f.texture.height);
+    FontTable       t;
+    const auto      put = [&](uint8_t c, int col) {
+        t.uv[c]    = {float(col * 16) / W, 0, float(col * 16 + 12) / W, float(f.lineHeight) / H};
+        t.width[c] = 12;
+    };
+    int col = 0;
+    for (uint8_t c : {'H', 'a', 'n', 'x'}) put(c, col++);
+    put(0xF1, col);  // n com til: empresta o acento
+    const CodePage page = CodePage::make({U'\u00E3'});
+    const auto     e    = ExtendedFont::make(f, t, page, nullptr);
+    HH_CHECK(e && e->factor() >= 2 && e->glyphs() == 1);
+    for (uint8_t c : {uint8_t('H'), uint8_t('a'), uint8_t('n'), uint8_t('x')}) HH_CHECK(e->table().uv[c] == t.uv[c]);
+    const std::string code = page.encode(U"\u00E3");
+    HH_CHECK(code.size() == 1);
+    const FontTable::Uv n = e->table().uv[uint8_t(code[0])];
+    HH_CHECK(!n.empty() && (n.x0 >= 1 || n.y0 >= 1) && n.x1 <= float(e->factor()) && n.y1 <= float(e->factor()));
+    std::vector<uint32_t> px(size_t(f.texture.width) * f.texture.height);
+    for (size_t i = 0; i < px.size(); ++i) px[i] = 0xFF808080u + uint32_t(i % 97);
+    const auto a = e->atlas(px, nullptr);
+    HH_CHECK(a.tiles == e->factor() && hh::native::render::replacement_compatible(f.texture, a));
+    bool same = true;
+    for (uint32_t y = 0; y < f.texture.height; ++y)
+        for (uint32_t x = 0; x < f.texture.width; ++x) same &= a.argb[size_t(y) * a.width + x] == px[size_t(y) * f.texture.width + x];
+    HH_CHECK(same);
 }
 
 HH_TEST(idiomas_subtitles_never_break_the_game_reader) {

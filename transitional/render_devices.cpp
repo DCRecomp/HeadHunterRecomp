@@ -151,8 +151,27 @@ bool Devices::ensure_vk() {
     return true;
 }
 
+// os desenhos com os handles do dispositivo. Numa folha maior com a original no canto (ReplacementTexture::tiles), as UVs do
+// desenho se dividem: em copias dos vertices no fim da lista, para o quadro voltar como era
+void Devices::bind(nr::CommandList& cl, const std::vector<Bound>& bound) {
+    for (nr::Draw& d : cl.draws) {
+        if (!d.state.texture) continue;
+        const Bound& b  = bound[d.state.texture.value - 1];
+        d.state.texture = b.handle;
+        if (b.tiles <= 1) continue;
+        const float  s     = 1.f / float(b.tiles);
+        const size_t first = cl.vertices.size();
+        for (uint32_t i = 0; i < d.vertex_count; ++i) {
+            nr::Vertex v = cl.vertices[d.first_vertex + i];
+            v.u *= s, v.v *= s;
+            cl.vertices.push_back(v);
+        }
+        d.first_vertex = uint32_t(first);
+    }
+}
+
 // handle do dispositivo para a textura: refeita quando os bytes dela (ou a paleta) mudam
-bool Devices::texture_handle(const TextureKey& k, nr::TextureHandle& out) {
+bool Devices::texture_handle(const TextureKey& k, Bound& out) {
     if (g_fault == Fault::Texture) {
         g_fault = Fault::None;
         return false;
@@ -161,7 +180,7 @@ bool Devices::texture_handle(const TextureKey& k, nr::TextureHandle& out) {
     VkTex& e = vkTex_[{k.tcw, k.width, k.height, k.stride}];
     e.used   = st.renders;
     if (e.handle && e.raw == raw_ && e.provider == g_replacements) {
-        out = e.handle;
+        out = {e.handle, e.tiles};
         return true;
     }
     bool legacy = false;
@@ -169,11 +188,11 @@ bool Devices::texture_handle(const TextureKey& k, nr::TextureHandle& out) {
     st.tex_legacy += legacy;
     // substituicao HD pelo conteudo (nunca pelo endereco): compativel ou o original
     const std::vector<uint32_t>* texels = &argb_;
-    uint32_t                     tw = k.width, th = k.height;
+    uint32_t                     tw = k.width, th = k.height, tiles = 1;
     if (g_replacements) {
         const nr::TextureId id = nr::texture_id(k.width, k.height, argb_);
         if (const nr::ReplacementTexture* r = g_replacements->find(id, argb_)) {
-            if (nr::replacement_compatible(id, *r)) texels = &r->argb, tw = r->width, th = r->height, ++st.tex_replaced;
+            if (nr::replacement_compatible(id, *r)) texels = &r->argb, tw = r->width, th = r->height, tiles = r->tiles, ++st.tex_replaced;
             else ++st.tex_replace_rejected;
         }
     }
@@ -188,10 +207,10 @@ bool Devices::texture_handle(const TextureKey& k, nr::TextureHandle& out) {
         if (!r) return false;
         e.handle = r.value();
     }
-    e.w = tw, e.h = th, e.provider = g_replacements;
+    e.w = tw, e.h = th, e.tiles = tiles, e.provider = g_replacements;
     e.raw = raw_;
     ++st.tex_uploads;
-    out = e.handle;
+    out = {e.handle, e.tiles};
     return true;
 }
 
@@ -252,17 +271,17 @@ bool Devices::vk_attempt(Frame& f, float sc, uint32_t w, uint32_t h, std::vector
     // o pedido acima do que a GPU comporta fica no limite dela (senao o alvo falha e o jogo cai no software)
     if (sc > 1.f) sc = std::clamp(sc, 1.f, std::max(1.f, float(vk_->stats().max_internal_height) / float(h)));
     if (st.renders % 300 == 0) evict();
-    std::vector<nr::TextureHandle> handles(f.textures.size());
+    std::vector<Bound> bound(f.textures.size());
     for (size_t i = 0; i < f.textures.size(); ++i)
-        if (!texture_handle(f.textures[i], handles[i])) {
+        if (!texture_handle(f.textures[i], bound[i])) {
             // sem a textura o quadro sairia errado: este render fica no software (nunca um desenho sem textura)
             if (st.vk_error.empty()) st.vk_error = "textura nao enviada ao Vulkan (render no software)";
             *why = "textura";
             return false;
         }
-    const std::vector<nr::Draw> saved = f.cl.draws;  // a IR do quadro fica com os handles do quadro
-    for (nr::Draw& d : f.cl.draws)
-        if (d.state.texture) d.state.texture = handles[d.state.texture.value - 1];
+    const std::vector<nr::Draw> saved    = f.cl.draws;  // a IR do quadro fica com os handles do quadro
+    const size_t                vertices = f.cl.vertices.size();
+    bind(f.cl, bound);
     uint32_t rw = 0, rh = 0;
     // N7c: a escala so no nativo (o modo comparar compara na resolucao do jogo)
     vk_->set_scale(sc);
@@ -275,7 +294,7 @@ bool Devices::vk_attempt(Frame& f, float sc, uint32_t w, uint32_t h, std::vector
     const auto t1        = std::chrono::steady_clock::now();
     // a leitura de volta e sempre na resolucao do jogo (com a escala, a reducao feita na GPU)
     const bool ok = submitted && vk_->read_frame(out, rw, rh).ok() && rw == w && rh == h;
-    f.cl.draws = saved;
+    f.cl.draws = saved, f.cl.vertices.resize(vertices);
     uint32_t       iw = 0, ih = 0;
     const uint64_t seq = ok && sc != 1.f ? vk_->last_slot(iw, ih) : 0;
     if (ok && sc != 1.f) {
@@ -305,12 +324,12 @@ bool Devices::vk_attempt(Frame& f, float sc, uint32_t w, uint32_t h, std::vector
 }
 
 // a textura no dispositivo em software, refeita quando os bytes dela (ou a paleta) mudam
-bool Devices::soft_texture(const TextureKey& k, nr::TextureHandle& out) {
+bool Devices::soft_texture(const TextureKey& k, Bound& out) {
     src_.bytes(k, raw_);
     SoftTex& e = softTex_[{k.tcw, k.width, k.height, k.stride}];
     e.used     = st.renders;
     if (e.handle && e.raw == raw_ && e.provider == g_replacements) {
-        out = e.handle;
+        out = {e.handle, e.tiles};
         return true;
     }
     bool legacy = false;
@@ -323,11 +342,11 @@ bool Devices::soft_texture(const TextureKey& k, nr::TextureHandle& out) {
     }();
     if (mutate && !argb_.empty()) argb_[0] ^= 0x00FFFFFF;
     const std::vector<uint32_t>* texels = &argb_;
-    uint32_t                     tw = k.width, th = k.height;
+    uint32_t                     tw = k.width, th = k.height, tiles = 1;
     if (g_replacements) {
         const nr::TextureId id = nr::texture_id(k.width, k.height, argb_);
         if (const nr::ReplacementTexture* r = g_replacements->find(id, argb_); r && nr::replacement_compatible(id, *r))
-            texels = &r->argb, tw = r->width, th = r->height;
+            texels = &r->argb, tw = r->width, th = r->height, tiles = r->tiles;
     }
     const auto bytes = std::as_bytes(std::span<const uint32_t>(*texels));
     if (e.handle && (e.w != tw || e.h != th)) soft_->destroy_texture(e.handle), e.handle = {};
@@ -340,10 +359,10 @@ bool Devices::soft_texture(const TextureKey& k, nr::TextureHandle& out) {
         if (!r) return false;
         e.handle = r.value();
     }
-    e.w = tw, e.h = th, e.provider = g_replacements;
+    e.w = tw, e.h = th, e.tiles = tiles, e.provider = g_replacements;
     e.raw = raw_;
     ++st.soft_tex_uploads;
-    out = e.handle;
+    out = {e.handle, e.tiles};
     return true;
 }
 
@@ -369,14 +388,14 @@ bool Devices::soft_render(Frame& f, uint32_t w, uint32_t h, std::vector<uint32_t
         g_fault = Fault::None;
         return fail("falha injetada");
     }
-    std::vector<nr::TextureHandle> handles(f.textures.size());
+    std::vector<Bound> bound(f.textures.size());
     for (size_t i = 0; i < f.textures.size(); ++i)
-        if (!soft_texture(f.textures[i], handles[i])) return fail("textura sem conversao");
-    const std::vector<nr::Draw> saved = f.cl.draws;  // a IR do quadro fica com os handles do quadro
-    for (nr::Draw& d : f.cl.draws)
-        if (d.state.texture) d.state.texture = handles[d.state.texture.value - 1];
+        if (!soft_texture(f.textures[i], bound[i])) return fail("textura sem conversao");
+    const std::vector<nr::Draw> saved    = f.cl.draws;  // a IR do quadro fica com os handles do quadro
+    const size_t                vertices = f.cl.vertices.size();
+    bind(f.cl, bound);
     const auto r = soft_->submit(f.cl);
-    f.cl.draws = saved;
+    f.cl.draws = saved, f.cl.vertices.resize(vertices);
     if (!r) return fail(std::string("submit: ") + error_name(r.error()));
     uint32_t rw = 0, rh = 0;
     if (!soft_->read_frame(out, rw, rh) || rw != w || rh != h) return fail("leitura do quadro");

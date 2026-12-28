@@ -38,7 +38,7 @@ std::optional<TextureId> parse_texture_id(const std::string& text) {
 bool replacement_compatible(const TextureId& id, const ReplacementTexture& r) {
     if (!id.width || !id.height || r.width % id.width || r.height % id.height) return false;
     const uint32_t f = r.width / id.width;
-    return f >= 1 && f <= 16 && r.height / id.height == f && r.argb.size() == size_t(r.width) * r.height;
+    return f >= 1 && f <= 16 && r.height / id.height == f && r.tiles >= 1 && r.tiles <= f && r.argb.size() == size_t(r.width) * r.height;
 }
 
 } // namespace hh::native::render

@@ -82,3 +82,27 @@ japonês (VBlank 1.102). Agora amostra potências de dois até 4096, com teste.
 - Os rótulos menores ficam difíceis de ler em japonês e chinês, e as letras desses idiomas têm todas a mesma largura.
 - O aviso do F5 fica em português ou inglês, e as mensagens de erro dos controles, em português.
 - Fora do Windows não há desenho das letras novas (HH20).
+
+## Nomes do mapa da cidade nas traduções (issue 9)
+
+**Causa:** os nomes dos lugares no mapa (`MAP`) não passam pelas funções de texto. São modelos 3D do disco com as palavras em inglês e UVs fixas na textura
+de uma fonte do jogo. A tradução troca essa textura por uma folha de 2 a 16 vezes o tamanho, com a original no canto, e só as UVs da tabela da fonte eram
+divididas. Os modelos liam uma área maior da folha: sobravam traços. Não faltava letra cirílica.
+
+**Correção:** as UVs do jogo ficam como no disco, na tabela e nos modelos, e as letras novas passam de 1. O renderizador (Vulkan e software) divide as UVs de
+cada desenho que usa a folha (`ReplacementTexture::tiles`). Texturas em alta resolução dos mods, sem esse campo, não mudam.
+
+**Segundo achado, corrigido:** em japonês e chinês o jogo parava ao carregar um save no L.E.I.L.A. Office (leitura desalinhada em `8C123804`). O CSV das áreas é
+guardado pelo hash dos 10 primeiros bytes da chave, com sinal (`8C07B048`). O espaço da chave em inglês saía como 0xA0, o hash ficava negativo e o jogo
+escrevia antes da tabela, por cima da lista de memória livre. As chaves agora saem com os bytes do disco.
+
+| Prova (rota: save no L.E.I.L.A. Office, `START`, mapa da cidade; VBlank 4.600) | Resultado |
+|---|---|
+| Russo e português | antes traços; depois os três nomes legíveis. Fora do mapa, os quadros são iguais aos de antes |
+| Japonês e chinês | antes parada no VBlank 3.422; depois sem parada e os três nomes legíveis |
+| Inglês, alemão, francês e espanhol | 92 quadros iguais antes e depois |
+| Render por software, em russo | nomes legíveis |
+| `idiomas_font_keeps_original_uvs`, `idiomas_csv_key_keeps_the_disc_bytes`, `hh19_folha_de_fonte_mantem_as_uvs_do_jogo` | passam; com as correções desfeitas, falham |
+
+**Limites:** os nomes ficam em inglês, como em alemão e francês no disco; traduzi-los pede trocar os modelos. Em russo, `ВНУТРЬ` e `НАРУЖУ` encostam no botão A
+do mapa (comprimento do texto). Os mapas das outras áreas não foram vistos.

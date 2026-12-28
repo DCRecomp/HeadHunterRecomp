@@ -66,6 +66,13 @@ public:
         const std::u32string w = widen(latin1);
         out.text += wraps && o_.breaks ? with_breaks(w) : w;
     }
+    // A chave que o jogo procura, byte a byte como no disco: com letras de dois bytes o espaco visivel e outro codigo (0xA0),
+    // e o hash do jogo, com sinal, escrevia antes da propria tabela (o jogo parava). U+200B e o espaco 0x20 do CodePage.
+    void key(std::string_view latin1) {
+        std::u32string w = widen(latin1);
+        if (o_.breaks) std::replace(w.begin(), w.end(), U' ', U'\u200B');
+        out.text += w;
+    }
     // a unidade traduzida ou o original
     void unit(std::string_view s, size_t limit, bool wraps = false) {
         if (!has_words(s)) return raw(s, wraps);
@@ -113,6 +120,8 @@ public:
                     if (q1) v.remove_suffix(1);
                     unit(v, limit);
                     if (q1) out.text += U'"';
+                } else if (kind_ == TextFile::Csv1 && col == 0) {
+                    key(v);
                 } else {
                     raw(v);
                 }
