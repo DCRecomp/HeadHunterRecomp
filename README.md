@@ -108,9 +108,14 @@ O que mais ajuda agora:
   reprodução; se ainda parar, grave com o F5 e abra uma issue.
 - **RecompLauncher, ao passar para a v0.14.0:** as três opções de vídeo voltam ao padrão uma vez, porque agora usam o mesmo arquivo
   do menu do jogo. Quem jogava em 4K precisa escolher de novo.
-- Os nossos testes foram feitos só numa NVIDIA RTX 5080. Numa AMD (Ryzen 7 5700G com Radeon Vega 8), um jogador confirmou na v0.15.0 a
-  passagem por North District, Dinofuel e Factory Area e o uso de mods nos dois discos. O radar e o som corrigidos na v0.16.0 ainda não
-  foram conferidos em AMD. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
+- **Vídeo integrado (sem placa separada):** fogo e fumaça densos ainda podem engasgar. A v0.16.1 deixou esses trechos mais leves, com a
+  imagem igual, mas numa Radeon integrada mais fraca que a Vega 8 o fogo ainda não chega à velocidade cheia. Se engasgar na sua, grave o
+  trecho com o F5 e abra uma issue.
+- **Radeon integrada:** às vezes o jogo perde a placa de vídeo numa troca de cena e pode fechar. Já acontecia antes da v0.16.1 e foi visto
+  mais com o OBS ou o RivaTuner abertos; a causa ainda não foi provada. Fechar esses programas pode ajudar.
+- Os nossos testes são feitos numa NVIDIA RTX 5080 e numa Radeon integrada simples. Numa AMD (Ryzen 7 5700G com Radeon Vega 8), um jogador
+  confirmou na v0.15.0 a passagem por North District, Dinofuel e Factory Area e o uso de mods nos dois discos, e na v0.16.0 o radar e o
+  som. A v0.16.1 ainda não foi testada na Vega 8. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
 - O menu ainda não tem proporção 16:9 (o jogo é 4:3) nem limite de FPS (o jogo roda sempre a 59,94).
 - **Traduções:** o alemão, o francês e o espanhol do disco têm avisos que passam da borda da tela, como no original. Achou um erro
   numa das traduções por IA? Abra uma issue com uma captura da tela.

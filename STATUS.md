@@ -1084,6 +1084,12 @@ GPU: 4 de 4 na NVIDIA; na AMD, só `post_all_effects_4k` passa do limite de 4 ms
 
 Não verificados: Vega 8 e outras GPUs integradas; causa da perda do dispositivo e da queda na recuperação.
 
+## Versão 0.16.1 (2026-12-28, pedido do DCRecomp)
+
+Prepara a versão com o PR #19 (engasgos em vídeo integrado) sobre a main `8b09f66`. Este passo muda só `VERSION`, o README e este texto;
+o código do jogo é o do PR #19. O pacote é montado com `-Traducoes`. A publicação depende do aceite do PR e de um novo pedido do DCRecomp.
+Ficam fora `feat/mods-launcher`, `feat/hh15-11`, o mapa em russo (issue 9), a perda do dispositivo na AMD e a deriva do som.
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o
