@@ -174,11 +174,16 @@ public:
 private:
     static constexpr uint32_t kRecoveries = 3;
     bool ensure_vk();
-    bool texture_handle(const TextureKey& k, nr::TextureHandle& out);
+    struct Bound {  // a textura no dispositivo e quantas vezes a folha e maior que a original (ReplacementTexture::tiles)
+        nr::TextureHandle handle;
+        uint32_t          tiles = 1;
+    };
+    static void bind(nr::CommandList& cl, const std::vector<Bound>& bound);
+    bool texture_handle(const TextureKey& k, Bound& out);
     void evict();
     void drop_vk(bool lost);
     bool vk_attempt(Frame& f, float sc, uint32_t w, uint32_t h, std::vector<uint32_t>& out, std::string* why);
-    bool soft_texture(const TextureKey& k, nr::TextureHandle& out);
+    bool soft_texture(const TextureKey& k, Bound& out);
 
     Stats&         st;
     TextureSource& src_;
@@ -193,6 +198,7 @@ private:
         std::vector<uint8_t> raw;
         uint64_t             used = 0;
         uint32_t             w = 0, h = 0;  // o tamanho no dispositivo (o da substituicao, se houver)
+        uint32_t             tiles = 1;
         const void*          provider = nullptr;
     };
     std::map<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t>, VkTex> vkTex_;
@@ -212,7 +218,7 @@ private:
         nr::TextureHandle    handle;
         std::vector<uint8_t> raw;
         uint64_t             used = 0;
-        uint32_t             w = 0, h = 0;
+        uint32_t             w = 0, h = 0, tiles = 1;
         const void*          provider = nullptr;
     };
     std::map<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t>, SoftTex> softTex_;

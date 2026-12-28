@@ -178,9 +178,8 @@ std::optional<ExtendedFont> ExtendedFont::make(const FontSpec& spec, const FontT
         if (fits) break;
     }
     if (!fits) return std::nullopt;
-    const float s = 1.f / float(f.factor_), aw = 1.f / float(W * f.factor_), ah = 1.f / float(H * f.factor_);
-    for (FontTable::Uv& u : n.uv) u = {u.x0 * s, u.y0 * s, u.x1 * s, u.y1 * s};
-    const FontTable::Uv blank{1.f - 3 * aw, ah, 1.f - 2 * aw, 2 * ah};  // a direita da original: transparente
+    const float         aw = 1.f / float(W), ah = 1.f / float(H), right = float(f.factor_);
+    const FontTable::Uv blank{right - 3 * aw, ah, right - 2 * aw, 2 * ah};  // a direita da original: transparente
     if (page.wide()) n.uv[CodePage::kSpace] = blank;
     for (const auto& [g, code] : ready) {
         const FontTable::Uv u{float(g.x) * aw, float(g.y) * ah, float(g.x + g.w) * aw, float(g.y + g.h) * ah};
@@ -207,7 +206,7 @@ render::ReplacementTexture ExtendedFont::atlas(std::span<const uint32_t> argb, I
     uint32_t body = 0xFFFFFFFF, best = 0;
     for (const auto& [c, n] : count)
         if (n > best) best = n, body = c;
-    r.width = W * factor_, r.height = H * factor_;
+    r.width = W * factor_, r.height = H * factor_, r.tiles = factor_;
     const uint32_t empty = spec_->outline ? 0u : body & 0xFFFFFFu;  // sem halo escuro na filtragem
     r.argb.assign(size_t(r.width) * r.height, empty);
     for (uint32_t y = 0; y < H; ++y) std::memcpy(&r.argb[size_t(y) * r.width], &argb[size_t(y) * W], W * 4);

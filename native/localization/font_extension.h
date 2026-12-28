@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MIT
 // HH19 (idiomas): as fontes do jogo com as letras que faltam. Uma fonte do jogo e uma textura com as letras numa grade e, por
-// codigo de um byte, o retangulo (UV) e a largura. A textura cresce `factor` vezes: a original fica no canto (as UVs dela se
-// dividem pelo fator, os pixels sao os mesmos) e as letras novas ocupam o resto. O acento que a fonte tem noutra letra (o
-// til do N) e aproveitado; as escritas que ela nao tem vem de uma fonte do sistema (glyph_raster.h).
+// codigo de um byte, o retangulo (UV) e a largura. A textura cresce `factor` vezes: a original fica no canto e as letras
+// novas ocupam o resto. As UVs continuam nas unidades da original (as novas passam de 1; ReplacementTexture::tiles): os
+// modelos do jogo que usam a mesma textura com UVs proprias, como os nomes do mapa da cidade, seguem certos. O acento
+// que a fonte tem noutra letra (o til do N) e aproveitado; as escritas que ela nao tem vem de uma fonte do sistema
+// (glyph_raster.h).
 #pragma once
 #include "localization/game_codepage.h"
 #include "localization/glyph_raster.h"
@@ -31,7 +33,7 @@ const FontSpec*           find_game_font(std::string_view name);
 
 struct FontTable {  // o que o jogo consulta por codigo
     struct Uv {
-        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // normalizado
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // 1 = a textura original inteira
         bool  empty() const { return x1 <= x0 || y1 <= y0; }
         bool  operator==(const Uv&) const = default;
     };
@@ -46,7 +48,7 @@ public:
     static std::optional<ExtendedFont> make(const FontSpec& spec, const FontTable& t, const CodePage& page, IGlyphRaster* raster);
 
     const FontSpec&  spec() const { return *spec_; }
-    const FontTable& table() const { return table_; }  // a nova, com as UVs na textura maior
+    const FontTable& table() const { return table_; }  // a nova, com as UVs nas unidades da textura original
     // letra de dois bytes; nullopt = nao e
     std::optional<FontTable::Uv> wide(uint8_t lead, uint8_t trail) const;
     bool     wide_lead(uint8_t lead) const { const auto it = wide_.lower_bound({lead, 0}); return it != wide_.end() && it->first.lead == lead; }

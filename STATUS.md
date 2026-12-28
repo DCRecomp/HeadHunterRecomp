@@ -1090,6 +1090,22 @@ Prepara a versão com o PR #19 (engasgos em vídeo integrado) sobre a main `8b09
 o código do jogo é o do PR #19. O pacote é montado com `-Traducoes`. A publicação depende do aceite do PR e de um novo pedido do DCRecomp.
 Ficam fora `feat/mods-launcher`, `feat/hh15-11`, o mapa em russo (issue 9), a perda do dispositivo na AMD e a deriva do som.
 
+## Nomes do mapa da cidade nas traduções (2026-12-28, issue 9)
+
+Em russo e em português do Brasil, os nomes dos lugares no mapa da cidade viravam traços. Eles não são texto: são modelos do disco, em inglês, que
+usam a textura da fonte com UVs próprias. A folha com as letras novas trocava essa textura e só corrigia as UVs da tabela da fonte. Agora as UVs do jogo
+ficam como no disco e o renderizador as divide pelo tamanho da folha em todos os desenhos (`ReplacementTexture::tiles`). Os nomes aparecem em inglês,
+como em alemão e francês no disco; traduzi-los pede trocar os modelos.
+
+Em japonês e chinês o jogo parava ao carregar um save no L.E.I.L.A. Office (`8C123804`), antes do mapa: o espaço das chaves dos CSV virava 0xA0 e o hash
+do jogo, com sinal, escrevia fora da tabela. As chaves agora ficam com os bytes do disco. Provas e limites em `docs/relatorios/HH19-RELATORIO.md`.
+
+## Versão 0.16.2 (2026-12-28, pedido do DCRecomp)
+
+Prepara a versão com a correção acima (issue 9) sobre a main `7cebfc4`. Além dela, só mudam `VERSION`, o README e este texto. O pacote é montado com
+`-Traducoes`. A publicação depende do aceite do PR e de um novo pedido do DCRecomp. Continuam pendentes a deriva lenta da média do som (não investigada),
+a perda do dispositivo na AMD, `feat/mods-launcher` e `feat/hh15-11`.
+
 ## Decisões pendentes
 
 **Revisão do planejamento (2026-11-14, pedido do mantenedor):** `docs/planos/PLANO-ETAPAS-RESTANTES.md`, comparado com o

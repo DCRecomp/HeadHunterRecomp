@@ -115,6 +115,48 @@ HH_TEST(hh19_software_desenha_textura_acima_de_1024) {
     HH_CHECK(!shot(1536, 1024, bad) && !shot(4, 4, bad) && !shot(8192, 8, bad));
 }
 
+// A folha de uma fonte com letras novas (ReplacementTexture::tiles) tem a original no canto: um desenho com as UVs do jogo,
+// de 0 a 1, mostra so a original, seja texto ou modelo (os nomes do mapa da cidade sumiam em russo e em portugues), e as
+// UVs acima de 1 mostram o resto. Uma versao maior do mesmo desenho (tiles = 1) segue sem mudanca. No software e no Vulkan.
+HH_TEST(hh19_folha_de_fonte_mantem_as_uvs_do_jogo) {
+    struct Provider : nr::ITextureReplacements {
+        nr::ReplacementTexture        tex;
+        const nr::ReplacementTexture* find(const nr::TextureId&) override { return &tex; }
+    } p;
+    constexpr uint32_t kSide = 32;  // 4 x 8; a original (vermelha) em 8x8 no canto, o resto verde
+    p.tex.width = p.tex.height = kSide;
+    for (uint32_t y = 0; y < kSide; ++y)
+        for (uint32_t x = 0; x < kSide; ++x) p.tex.argb.push_back(x < 8 && y < 8 ? 0xFFFF0000u : 0xFF00FF00u);
+    km::FrameState  fs;
+    km::TextureHeap heap;
+    rc::set_native_memory(&fs, &heap);
+    rc::set_texture_replacements(&p);
+    const auto count = [&](rc::Mode m, uint32_t tiles, float from, uint32_t color) {
+        p.tex.tiles      = tiles;
+        km::ListFrame lf = triangle(true);
+        lf.cl.draws[0].state.filter = nr::Filter::Point;
+        for (auto& v : lf.cl.vertices) v.u = from + v.x / 32.f, v.v = from + v.y / 32.f, v.color = 0xFFFFFFFF;
+        std::vector<uint32_t> image(32 * 32);
+        rc::install_renderer(rc::Mode::Off);
+        rc::install_renderer(m);
+        HH_CHECK(rc::draw_list(lf, 32, 32, image));
+        uint32_t n = 0;
+        for (uint32_t c : image) n += (c & 0xFFFFFF) == color;
+        return n;
+    };
+    std::vector<rc::Mode> modes = {rc::Mode::Software};
+    std::string           err;
+    if (nr::vulkan_shared(&err)) modes.push_back(rc::Mode::Native);
+    for (rc::Mode m : modes) {
+        HH_CHECK(count(m, 4, 0, 0xFF0000) > 400 && count(m, 4, 0, 0x00FF00) == 0);  // so a original
+        HH_CHECK(count(m, 4, 1, 0x00FF00) > 400 && count(m, 4, 1, 0xFF0000) == 0);  // so o resto
+        HH_CHECK(count(m, 1, 0, 0xFF0000) > 0 && count(m, 1, 0, 0x00FF00) > 0);     // versao maior: a folha inteira
+    }
+    rc::install_renderer(rc::Mode::Off);
+    rc::set_texture_replacements(nullptr);
+    rc::set_native_memory(nullptr, nullptr);
+}
+
 // Um pedido acima do que a GPU comporta (VulkanStats::max_internal_height) e reduzido: o Vulkan continua desenhando, em
 // vez de falhar e cair no software. E a imagem maior e achada pelo quadro exibido.
 HH_TEST(resolucao_interna_limitada_pela_gpu) {

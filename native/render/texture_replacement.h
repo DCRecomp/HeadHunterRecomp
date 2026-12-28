@@ -41,6 +41,10 @@ std::optional<TextureId> parse_texture_id(const std::string& text);
 struct ReplacementTexture {
     uint32_t              width = 0, height = 0;
     std::vector<uint32_t> argb;
+    // > 1: nao e uma versao maior do desenho, e sim a original no canto de cima a esquerda de uma folha `tiles` vezes maior
+    // em cada direcao (as fontes com letras novas). As UVs do jogo continuam nas unidades da original, em TODOS os desenhos
+    // (texto e modelos): 0 a 1 e ela, acima de 1 e o resto da folha. O backend divide as UVs por `tiles`.
+    uint32_t              tiles = 1;
 };
 
 // true se `r` pode substituir a textura `id` (proporcao igual e fator inteiro de 1 a 16, dados do tamanho certo).
