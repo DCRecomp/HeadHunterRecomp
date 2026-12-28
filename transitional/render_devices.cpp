@@ -443,14 +443,27 @@ bool load_frame_dump(const std::string& path, nr::CommandList& cl, std::vector<D
 }
 
 void maybe_save_frame_dump(uint64_t render, const Frame& f, TextureSource& src) {
-    static const std::pair<uint64_t, std::string> dumpAt = [] {
-        const char* v = std::getenv("HH_RENDER_IR_GUARDAR");
-        if (!v || !std::strchr(v, ':')) return std::pair<uint64_t, std::string>{0, {}};
-        return std::pair<uint64_t, std::string>{std::strtoull(v, nullptr, 10), std::strchr(v, ':') + 1};
+    struct Request {
+        uint64_t    first = 0, last = 0, step = 1;
+        std::string path;
+    };
+    static const Request want = [] {
+        Request     r;
+        const char* v     = std::getenv("HH_RENDER_IR_GUARDAR");
+        const char* colon = v ? std::strchr(v, ':') : nullptr;
+        if (!colon) return r;
+        char* end = nullptr;
+        r.first = r.last = std::strtoull(v, &end, 10);
+        if (*end == '-') r.last = std::strtoull(end + 1, &end, 10);
+        if (*end == '/') r.step = std::max<uint64_t>(1, std::strtoull(end + 1, &end, 10));
+        r.path = colon + 1;
+        return r;
     }();
-    if (dumpAt.first && render == dumpAt.first)
-        std::fprintf(stderr, "[render] IR do render %llu em %s: %s\n", static_cast<unsigned long long>(dumpAt.first),
-                     dumpAt.second.c_str(), save_frame_dump(dumpAt.second, f, src) ? "ok" : "FALHOU");
+    if (!want.first || render < want.first || render > want.last || (render - want.first) % want.step) return;
+    std::string path = want.path;
+    if (const size_t at = path.find('#'); at != std::string::npos) path.replace(at, 1, std::to_string(render));
+    std::fprintf(stderr, "[render] IR do render %llu em %s: %s\n", static_cast<unsigned long long>(render), path.c_str(),
+                 save_frame_dump(path, f, src) ? "ok" : "FALHOU");
 }
 
 // ---- o resumo ----

@@ -218,7 +218,7 @@ private:
     std::map<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t>, SoftTex> softTex_;
 };
 
-// Diagnostico (HH_RENDER_IR_GUARDAR=<render>:<arquivo>): a IR inteira de um render (parametros, vertices, desenhos,
+// Diagnostico (HH_RENDER_IR_GUARDAR=<render>[-<ultimo>[/<passo>]]:<arquivo, # = o numero do render>): a IR inteira de um render (parametros, vertices, desenhos,
 // volumes e as texturas ja convertidas pela fonte, na ordem dos handles do quadro) num arquivo binario, gravada ANTES de
 // ir ao dispositivo (sobrevive a uma perda do dispositivo nesse render); load_frame_dump a le de volta para reproduzir o
 // render fora do jogo (tests/unit/test_render_vulkan.cpp, HH_RENDER_IR_REPRODUZIR).
@@ -228,8 +228,7 @@ struct DumpTexture {
 };
 bool save_frame_dump(const std::string& path, const Frame& f, TextureSource& src);
 bool load_frame_dump(const std::string& path, nr::CommandList& cl, std::vector<DumpTexture>& textures);
-// O render pedido por HH_RENDER_IR_GUARDAR (0 = nenhum) e o arquivo; grava se `render` (o numero do render, a partir
-// de 1) e ele.
+// Grava se `render` (o numero do render, a partir de 1) e um dos pedidos por HH_RENDER_IR_GUARDAR.
 void maybe_save_frame_dump(uint64_t render, const Frame& f, TextureSource& src);
 
 // ---- o renderizador do produto ----

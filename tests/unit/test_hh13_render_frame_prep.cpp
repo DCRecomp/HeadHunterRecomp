@@ -8,8 +8,11 @@
 #include "render/frame_prep.h"
 #include "render/render_ir.h"
 
+#include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
+#include <random>
 
 namespace nr = hh::native::render;
 
@@ -133,21 +136,109 @@ HH_TEST(frame_prep_orders_by_pass_then_list) {
 }
 
 // Modo fiel: cada triangulo vira o retangulo envolvente do software em pixels inteiros (floor(min) a ceil(max),
-// limitado ao quadro e ao recorte), 6 vertices, com o indice do triangulo para o shader
+// limitado ao quadro e ao recorte), 6 vertices, com o indice do triangulo para o shader. So o retangulo pequeno: o grande
+// perde os cantos longe do triangulo (frame_prep_exact_candidates_follow_the_triangle)
 HH_TEST(frame_prep_exact_bounding_rectangles) {
     nr::CommandList cl;
     cl.frame.width = 32, cl.frame.height = 32;
-    add(cl, {}, {vtx(1.5f, 2.2f, 1), vtx(40, 3, 1), vtx(2, 9.1f, 1)});
+    add(cl, {}, {vtx(25.5f, 2.2f, 1), vtx(40, 3, 1), vtx(26, 9.1f, 1)});
     nr::PreparedFrame p;
     nr::prepare_frame(cl, p, true);
     HH_CHECK(p.triangles == 1 && p.batches.size() == 1 && p.batches[0].count == 6 && p.vertices.size() == 6);
-    HH_CHECK(p.vertices[0].x == 1 && p.vertices[0].y == 2 && p.vertices[4].x == 32 && p.vertices[4].y == 11);
+    HH_CHECK(p.vertices[0].x == 25 && p.vertices[0].y == 2 && p.vertices[1].x == 32 && p.vertices[2].y == 11);
     HH_CHECK(p.vertices[5].tri == 0 && p.tri_data.size() == nr::kTriWords);
     nr::DrawState in;
-    in.clip = nr::Clip::Inside, in.clip_x0 = 0, in.clip_x1 = 7, in.clip_y0 = 0, in.clip_y1 = 31;
+    in.clip = nr::Clip::Inside, in.clip_x0 = 0, in.clip_x1 = 27, in.clip_y0 = 0, in.clip_y1 = 31;
     cl.draws[0].state = in;
     nr::prepare_frame(cl, p, true);
-    HH_CHECK(p.vertices[4].x == 8);
+    HH_CHECK(p.vertices.size() == 6 && p.vertices[1].x == 28);
+}
+
+// Os candidatos de um triangulo grande acompanham o triangulo (a GPU nao sombreia a metade vazia do retangulo) sem perder
+// nenhum pixel que a regra do software cobre, em qualquer escala e nos dois pontos de amostra; o recorte continua valendo
+HH_TEST(frame_prep_exact_candidates_follow_the_triangle) {
+    std::mt19937 rng(20261228);
+    auto         u = [&](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng); };
+    double       area = 0, rect = 0;
+    int          covered = 0, lost = 0, outside = 0;
+    for (int n = 0; n < 600; ++n) {
+        const float     scale = n % 3 == 0 ? 1.f : n % 3 == 1 ? 1.5f : 2.f;
+        nr::CommandList cl;
+        cl.frame.width = 96, cl.frame.height = 64, cl.frame.sample_center = n % 2 == 0;
+        nr::DrawState s;
+        if (n % 5 == 0) s.clip = nr::Clip::Inside, s.clip_x0 = 10, s.clip_x1 = 70, s.clip_y0 = 5, s.clip_y1 = 50;
+        nr::Vertex a = vtx(u(-60, 150), u(-60, 120), 1), b = vtx(u(-60, 150), u(-60, 120), 1), c = vtx(u(-60, 150), u(-60, 120), 1);
+        if (n % 7 == 0) c = vtx(b.x + u(-1, 1), b.y + u(-1, 1), 1);  // lasca
+        add(cl, s, {a, b, c});
+        nr::PreparedFrame p;
+        nr::prepare_frame(cl, p, true, scale);
+        if (!p.triangles) continue;
+        HH_CHECK(p.batches.size() == 1 && p.batches[0].count == p.vertices.size() && p.vertices.size() % 3 == 0);
+        const int   w = int(nr::scaled_size(96, scale)), h = int(nr::scaled_size(64, scale));
+        const float off = cl.frame.sample_center ? 0.5f : 0.f, inv = 1.f / scale;
+        const float ar = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y), sg = ar < 0 ? -1.f : 1.f;
+        for (size_t t = 0; t < p.vertices.size(); t += 3) {
+            const auto &q = p.vertices[t], &r = p.vertices[t + 1], &v = p.vertices[t + 2];
+            area += std::fabs((r.x - q.x) * (v.y - q.y) - (v.x - q.x) * (r.y - q.y)) / 2;
+        }
+        const auto lim = [](float v, float hi) { return std::clamp(v, 0.f, hi); };
+        rect += double(lim(std::max({a.x, b.x, c.x}), 96) - lim(std::min({a.x, b.x, c.x}), 96)) *
+                (lim(std::max({a.y, b.y, c.y}), 64) - lim(std::min({a.y, b.y, c.y}), 64)) * scale * scale;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                const float gx = (float(x) + 0.5f), gy = (float(y) + 0.5f);
+                bool        in = false;
+                for (size_t t = 0; t < p.vertices.size() && !in; t += 3) {
+                    const auto *q = &p.vertices[t];
+                    auto        e = [&](int i, int j) { return (q[j].x - q[i].x) * (gy - q[i].y) - (q[j].y - q[i].y) * (gx - q[i].x); };
+                    const float e0 = e(0, 1), e1 = e(1, 2), e2 = e(2, 0);
+                    in = (e0 >= -1e-2f && e1 >= -1e-2f && e2 >= -1e-2f) || (e0 <= 1e-2f && e1 <= 1e-2f && e2 <= 1e-2f);
+                }
+                const float px = (float(x) + off) * inv, py = (float(y) + off) * inv;
+                const float w0 = sg * ((b.x - px) * (c.y - py) - (c.x - px) * (b.y - py));
+                const float w1 = sg * ((c.x - px) * (a.y - py) - (a.x - px) * (c.y - py));
+                const float w2 = sg * ((a.x - px) * (b.y - py) - (b.x - px) * (a.y - py));
+                const int   cx = int(std::floor(gx * inv)), cy = int(std::floor(gy * inv));
+                const bool  clip = s.clip == nr::Clip::Inside && (cx < 10 || cx > 70 || cy < 5 || cy > 50);
+                if (w0 >= 0 && w1 >= 0 && w2 >= 0 && !clip) ++covered, lost += !in;
+                // com a escala fracionaria, o recorte vai ate o pixel do alvo que ele toca
+                outside += in && clip && scale != 1.5f;
+            }
+    }
+    std::fprintf(stderr, "  cobertos %d, perdidos %d, area %.0f de %.0f do retangulo\n", covered, lost, area, rect);
+    HH_CHECK(covered > 100000 && lost == 0 && outside == 0);
+    HH_CHECK(area < rect * 0.75);
+}
+
+// As contas de exact.glsl que trocaram a tabela e o laco por menos operacoes, repetidas aqui em float: b / 255 pelos dois
+// produtos, e a / b pela estimativa corrigida com o resto inteiro, mesmo com a estimativa errada em varias unidades (a
+// divisao da GPU garante so 2,5 ULP)
+HH_TEST(exact_shader_arithmetic_matches_the_division) {
+    for (int b = 0; b < 256; ++b) {
+        const volatile float hi = float(b) * 0.0039215683937072754f, lo = float(b) * 2.3374370500153186e-10f;
+        const volatile float sum = hi + lo;
+        HH_CHECK(sum == float(b) / 255.f);
+    }
+    std::mt19937 rng(7);
+    int          bad = 0;
+    for (int n = 0; n < 2000000; ++n) {
+        const uint32_t fa = rng() & 0x7FFFFF, fb = n % 5 ? rng() & 0x7FFFFF : n % 3 ? 0 : 0x7FFFFF;
+        const float    a = std::bit_cast<float>(0x3F800000u | fa), b = std::bit_cast<float>(0x3F800000u | fb);
+        uint32_t       ma = fa | 0x800000u, mb = fb | 0x800000u;
+        int            e = 127;
+        if (ma < mb) ma <<= 1, e -= 1;
+        uint32_t q = uint32_t(float(ma) / float(mb) * 8388608.f) + uint32_t(n % 9) - 4u;
+        int32_t  s = int32_t((ma << 23) - q * mb);
+        while (s < 0) s += int32_t(mb), q -= 1;
+        while (s >= int32_t(mb)) s -= int32_t(mb), q += 1;
+        const uint32_t r = uint32_t(s) << 1;
+        if (r > mb || (r == mb && (q & 1))) {
+            q += 1;
+            if (q == 0x1000000u) q >>= 1, e += 1;
+        }
+        bad += std::bit_cast<float>((uint32_t(e) << 23) | (q & 0x7FFFFFu)) != a / b;
+    }
+    HH_CHECK(bad == 0);
 }
 
 // A escala da profundidade e uma potencia de 2 (exata) que leva o maior 1/w (e o fundo) para <= 1; recorte

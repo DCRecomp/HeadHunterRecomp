@@ -36,6 +36,8 @@ struct VulkanStats {
     bool        float_controls = false, denorm_preserve = false, raw_depth = false;
     std::string last_error;  // motivo da ultima falha de um quadro (vazio = nenhuma)
     double      gpu_ms_total = 0, gpu_ms_max = 0;  // submissao ate o fim de cada quadro (inclui a leitura de volta)
+    // so o trabalho da GPU, sem a espera na fila (0 sem timestamps): desenhar e resolver as listas por pixel
+    double      raster_ms_total = 0, resolve_ms_total = 0;
     uint64_t    max_layers = 0;                    // maior lista de fragmentos translucidos num pixel
     uint64_t    readback_bytes = 0;                // bytes lidos de volta pela CPU (todos os quadros)
     uint64_t    slots_written = 0, slots_skipped = 0;  // imagens maiores guardadas / sem slot livre

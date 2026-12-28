@@ -5,7 +5,7 @@
 //     (o backend informa qual garantia existe);
 //   - k255: c / 255.f do software, exato (gerado em float32 e conferido contra a divisao float32 corretamente
 //     arredondada nos 256 valores);
-//   - crdiv: a / b corretamente arredondado por divisao INTEIRA das mantissas (nao depende do FMA nem do 1/x da GPU,
+//   - crdiv: a / b corretamente arredondado com o resto INTEIRO das mantissas (nao depende do FMA nem do 1/x da GPU,
 //     que tem 2,5 ULP); subnormais e estouro voltam para a divisao do dispositivo (fora do que o jogo produz).
 #ifdef FLOAT_CONTROLS
 #extension GL_EXT_spirv_intrinsics : require
@@ -56,14 +56,13 @@ float crdiv(float a, float b) {
     uint      ma = (ua & 0x7FFFFFu) | 0x800000u, mb = (ub & 0x7FFFFFu) | 0x800000u;
     int       e  = ea - eb + 127;
     if (ma < mb) ma <<= 1, e -= 1;  // agora mb <= ma < 2 mb: o quociente tem o bit 23 ligado
-    // quociente de 24 bits por subtracao (resto < mb < 2^24; resto << 1 cabe em 32 bits)
-    uint q = 0u, r = ma;
-    for (int i = 0; i < 24; ++i) {
-        q <<= 1;
-        if (r >= mb) r -= mb, q |= 1u;
-        r <<= 1;
-    }
-    // arredondamento ao par: r ja esta dobrado (r = 2 * resto); compara com mb
+    // quociente de 24 bits: a divisao da GPU so da a estimativa (2,5 ULP: poucas unidades de erro) e o resto INTEIRO a
+    // corrige ate o valor exato; o resto cabe em 32 bits com sinal, entao basta calcula-lo modulo 2^32
+    uint q = uint(float(ma) / float(mb) * 8388608.0);
+    int  s = int((ma << 23) - q * mb);
+    while (s < 0) s += int(mb), q -= 1u;
+    while (s >= int(mb)) s -= int(mb), q += 1u;
+    const uint r = uint(s) << 1;  // arredondamento ao par: o dobro do resto contra mb
     if (r > mb || (r == mb && (q & 1u) != 0u)) {
         q += 1u;
         if (q == 0x1000000u) q >>= 1, e += 1;
@@ -72,12 +71,24 @@ float crdiv(float a, float b) {
     return uintBitsToFloat(((ua ^ ub) & 0x80000000u) | (uint(e) << 23) | (q & 0x7FFFFFu));
 }
 
+// b / 255.f do software para bytes b (ja inteiros, em float). Com o arredondamento garantido, sem ler a tabela: b / 255 =
+// b * 0x010101 / 2^24 (24 bits: produto exato) + o resto da dizima; so a soma final arredonda. Os 256 valores sao iguais aos
+// da tabela (conferido em tests/unit/test_hh13_render_frame_prep.cpp)
+#ifdef FLOAT_CONTROLS
+vec4 unorm8(vec4 b) {
+    precise vec4 r = b * 0.0039215683937072754 + b * 2.3374370500153186e-10;
+    return r;
+}
+#else
+vec4 unorm8(vec4 b) { return vec4(k255[uint(b.r)], k255[uint(b.g)], k255[uint(b.b)], k255[uint(b.a)]); }
+#endif
+
 // lround(clamp01(v) * 255): v * 255 < 256 tem ulp >= 2^-16, a soma de 0.5 e exata
-uint q8(float v) {
+float q8(float v) {
     // NaN (1/w = 0 na divisao da perspectiva) vira 0: clamp(NaN) e indefinido e o indice sairia da tabela k255 (memoria
     // privada fora dos limites derruba a GPU AMD); o software, com NaN, tambem nao produz uma cor definida
-    if (!(v >= 0.0)) return 0u;
+    if (!(v >= 0.0)) return 0.0;
     precise float x = min(v, 1.0) * 255.0;
-    return min(uint(floor(x + 0.5)), 255u);
+    return min(floor(x + 0.5), 255.0);
 }
-vec4 quant(vec4 c) { return vec4(k255[q8(c.r)], k255[q8(c.g)], k255[q8(c.b)], k255[q8(c.a)]); }  // pack + unpack
+vec4 quant(vec4 c) { return unorm8(vec4(q8(c.r), q8(c.g), q8(c.b), q8(c.a))); }  // pack + unpack

@@ -175,6 +175,57 @@ HH_TEST(render_vulkan_internal_resolution) {
     HH_CHECK(nr::vulkan_live_objects() == 0);
 }
 
+// As translucidas que nao mudam a imagem (a borda vazia da fumaca, o preto somado do fogo, o que esta atras das opacas) nao
+// entram nas listas por pixel, que sao o custo das cenas de fogo numa GPU integrada; as que mudam, mesmo por um nivel,
+// entram, e a imagem e a mesma de quando so elas sao enviadas
+HH_TEST(render_vulkan_lists_skip_fragments_without_effect) {
+    std::string err;
+    {
+        auto d = nr::VulkanDevice::create(&err);
+        if (!d) HH_SKIP("dispositivo Vulkan");
+        constexpr uint32_t W = 32, H = 32;
+        nr::CommandList    all, some;
+        for (nr::CommandList* cl : {&all, &some}) cl->frame.width = W, cl->frame.height = H, cl->frame.clear_color = 0xFF406080;
+        auto quad = [&](uint32_t color, float z, nr::ListType list, nr::Blend src, nr::Blend dst, bool effect) {
+            for (nr::CommandList* cl : {&all, &some}) {
+                if (cl == &some && !effect) continue;
+                nr::Draw dr;
+                dr.state.list = list, dr.state.src = src, dr.state.dst = dst, dr.state.use_alpha = true;
+                dr.first_vertex = uint32_t(cl->vertices.size()), dr.vertex_count = 4;
+                for (int i = 0; i < 4; ++i) {
+                    nr::Vertex v;
+                    v.x = i & 1 ? float(W) : 0.f, v.y = i & 2 ? float(H) : 0.f, v.inv_w = z, v.color = color;
+                    cl->vertices.push_back(v);
+                }
+                cl->draws.push_back(dr);
+            }
+        };
+        using B = nr::Blend;
+        using L = nr::ListType;
+        quad(0xFF204060, 0.5f, L::Opaque, B::One, B::Zero, true);
+        quad(0x00FFFFFF, 0.6f, L::Translucent, B::SrcAlpha, B::InvSrcAlpha, false);  // transparente
+        quad(0x01FFFFFF, 0.7f, L::Translucent, B::SrcAlpha, B::InvSrcAlpha, true);   // um nivel de alfa
+        quad(0x80000000, 0.8f, L::Translucent, B::SrcAlpha, B::One, true);           // so o alfa da imagem muda
+        quad(0x00000000, 0.8f, L::Translucent, B::One, B::One, false);               // preto somado
+        quad(0x00010000, 0.9f, L::Translucent, B::One, B::One, true);                // um nivel somado
+        quad(0x00FFFFFF, 0.9f, L::Translucent, B::SrcAlpha, B::Zero, true);          // apaga o destino
+        quad(0x00FF8040, 1.0f, L::Translucent, B::SrcAlpha, B::InvDstAlpha, true);   // destino vezes 1 - alfa dele
+        quad(0x80FF8040, 1.1f, L::Translucent, B::SrcAlpha, B::InvSrcAlpha, true);
+        quad(0x80FFFFFF, 0.4f, L::Translucent, B::SrcAlpha, B::InvSrcAlpha, false);  // atras da opaca
+        std::vector<uint32_t> a, b;
+        uint32_t              w = 0, h = 0;
+        HH_CHECK(d->submit(all).ok());  // as listas crescem aqui: a tentativa refeita tambem soma fragmentos
+        const uint64_t f0 = d->stats().fragments, retries = d->stats().fragment_retries;
+        HH_CHECK(d->submit(all).ok() && d->read_frame(a, w, h).ok());
+        const uint64_t f1 = d->stats().fragments, frags = f1 - f0;
+        HH_CHECK(d->submit(some).ok() && d->read_frame(b, w, h).ok());
+        std::fprintf(stderr, "  fragmentos nas listas: %llu (com efeito: %u)\n", static_cast<unsigned long long>(frags), 6 * W * H);
+        HH_CHECK(a == b && a.size() == size_t(W) * H);
+        HH_CHECK(frags == 6u * W * H && d->stats().fragments - f1 == frags && d->stats().fragment_retries == retries);
+    }
+    HH_CHECK(nr::vulkan_live_objects() == 0);
+}
+
 // a reducao: media exata de blocos inteiros e cobertura completa das colunas com fator fracionario
 HH_TEST(render_downsample_box) {
     std::vector<uint32_t> src(4 * 2), dst;

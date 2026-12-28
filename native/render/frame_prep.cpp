@@ -18,6 +18,41 @@ PassMode mode_of(ListType l, bool autosort) {
     }
 }
 
+struct Point {
+    double x, y;
+};
+
+// O retangulo dos candidatos (alvo) sem as partes a mais de um pixel para fora de alguma aresta do triangulo. O shader
+// continua a decidir a cobertura, pixel por pixel: so saem candidatos que ele recusaria (o erro das contas dele e das
+// posicoes de 1/256 de pixel da GPU e muito menor que a folga de um pixel). Devolve o numero de vertices do poligono
+// convexo (no maximo 7) ou 0 = fica o retangulo.
+int clip_to_triangle(const Point (&tri)[3], bool positive, double x0, double y0, double x1, double y1, Point (&out)[8]) {
+    if ((x1 - x0) * (y1 - y0) < 64) return 0;  // pequeno: nao paga os vertices
+    for (const Point& p : tri)
+        if (std::fabs(p.x) > 65536 || std::fabs(p.y) > 65536) return 0;  // longe da tela: o erro do float cresce
+    Point a[8] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}}, b[8];
+    int   n = 4;
+    for (int e = 0; e < 3; ++e) {
+        const Point &p = tri[e], &q = tri[(e + 1) % 3];
+        const double dx = q.x - p.x, dy = q.y - p.y, len = std::sqrt(dx * dx + dy * dy), sign = positive ? 1 : -1;
+        if (!(len > 0)) return 0;
+        // distancia para dentro da aresta, com a folga
+        const auto inside = [&](const Point& v) { return sign * (dx * (v.y - p.y) - dy * (v.x - p.x)) / len + 1.0; };
+        int        m      = 0;
+        for (int i = 0; i < n; ++i) {
+            const Point &s = a[i], &t = a[(i + 1) % n];
+            const double ds = inside(s), dt = inside(t);
+            if (ds >= 0) b[m++] = s;
+            if ((ds >= 0) != (dt >= 0)) b[m++] = {s.x + (t.x - s.x) * ds / (ds - dt), s.y + (t.y - s.y) * ds / (ds - dt)};
+        }
+        n = m;
+        if (n < 3) return 0;
+        std::copy(b, b + n, a);
+    }
+    std::copy(a, a + n, out);
+    return n;
+}
+
 } // namespace
 
 void prepare_frame(const CommandList& cl, PreparedFrame& out, bool exact, float scale) {
@@ -89,13 +124,20 @@ void prepare_frame(const CommandList& cl, PreparedFrame& out, bool exact, float 
                         qx0 = std::floor(qx0 * scale), qy0 = std::floor(qy0 * scale);
                         qx1 = std::min(tw, std::ceil(qx1 * scale)), qy1 = std::min(th, std::ceil(qy1 * scale));
                     }
-                    const float q[6][2] = {{qx0, qy0}, {qx1, qy0}, {qx0, qy1}, {qx1, qy0}, {qx1, qy1}, {qx0, qy1}};
-                    for (const auto& pq : q) {
-                        GpuVertex g;
-                        g.x = pq[0], g.y = pq[1], g.seq = seq, g.tri = out.triangles;
-                        out.vertices.push_back(g);
-                    }
-                    out.batches.back().count += 3;  // + 3 abaixo: 6 vertices por triangulo
+                    // a amostra do pixel i do alvo e (i + 0.5) / escala, ou i / escala com a amostra no canto
+                    const auto  at     = [&](const Vertex& t) { return Point{double(t.x) * scale + shift, double(t.y) * scale + shift}; };
+                    const Point tri[3] = {at(a), at(b), at(c)};
+                    Point       poly[8] = {{qx0, qy0}, {qx1, qy0}, {qx1, qy1}, {qx0, qy1}};
+                    int         n = clip_to_triangle(tri, area > 0, qx0, qy0, qx1, qy1, poly);
+                    if (!n) n = 4;
+                    // em leque: as arestas de dentro tem vertices identicos, cada pixel fica com um fragmento so
+                    for (int i = 1; i + 1 < n; ++i)
+                        for (const int j : {0, i, i + 1}) {
+                            GpuVertex g;
+                            g.x = float(poly[j].x), g.y = float(poly[j].y), g.seq = seq, g.tri = out.triangles;
+                            out.vertices.push_back(g);
+                        }
+                    out.batches.back().count += uint32_t(3 * (n - 2) - 3);  // + 3 abaixo
                 } else {
                     for (int i = 0; i < 3; ++i) {
                         GpuVertex g;
