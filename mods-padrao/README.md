@@ -4,14 +4,18 @@ O Builder instala em toda instalação os pacotes que estiverem aqui: `mods-padr
 para `<instalação>\mods\<id>`. Só este README está no repositório: **o conteúdo das pastas não é versionado**
 (`.gitignore`), porque é a tradução dos textos de um jogo comercial. É a mesma regra do Blue Stinger (`LEGAL.md`).
 
-| Pacote | Idioma | Origem |
-|---|---|---|
-| `textos-pt-br` | português (Brasil) | IA, sem revisão de falante nativo |
-| `textos-ru` | russo | IA, sem revisão de falante nativo |
-| `textos-ja` | japonês | IA, sem revisão de falante nativo |
-| `textos-zh-cn` | chinês simplificado | IA, sem revisão de falante nativo |
+| Pacote | Versão | Idioma | Origem |
+|---|---|---|---|
+| `textos-pt-br` | 0.1.1 | português (Brasil) | IA, sem revisão de falante nativo |
+| `textos-ru` | 0.1.1 | russo | IA, sem revisão de falante nativo |
+| `textos-ja` | 0.1.0 | japonês | IA, sem revisão de falante nativo |
+| `textos-zh-cn` | 0.1.0 | chinês simplificado | IA, sem revisão de falante nativo |
 
 Inglês, alemão, francês e espanhol já vêm nos discos do jogador e não precisam de pacote.
+
+**0.1.1 (issue 9), russo e português:** os botões de zoom do mapa mostram `＋` (X, aproxima) e `−` (A, afasta) no lugar das palavras, que não cabiam. Use
+esses sinais, e não o `+` e o `-` da fonte do jogo, que saem com poucos pontos, nem sinais de desenho de caixa, que vazam para outras letras.
+Em russo, `Fortune Hill` virou `Фортуна Хилл`.
 
 ## Formato
 
