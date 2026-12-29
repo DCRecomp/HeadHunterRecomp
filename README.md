@@ -123,7 +123,8 @@ O que mais ajuda agora:
 - **Mapa da cidade em português e russo:** na v0.16.0 e na v0.16.1, os nomes dos lugares viravam traços. **Corrigido na v0.16.2.** Os nomes
   aparecem em inglês em todos os idiomas novos, porque fazem parte do desenho do mapa.
 - **Botões de zoom do mapa em português e russo:** até a v0.16.2, os textos encostavam no botão A ou o cobriam. **Corrigido na v0.16.3**, que
-  mostra `＋` e `−`. Em russo, o título "Fortune Hill" também foi traduzido, mas ainda não foi visto na própria Fortune Hill.
+  mostra `＋` e `−` grandes no lugar das palavras. Em russo, o título "Fortune Hill" também foi traduzido, mas ainda não foi
+  visto na própria Fortune Hill.
 - **Japonês e chinês:** na v0.16.0 e na v0.16.1, o jogo parava ao carregar um save no L.E.I.L.A. Office. **Corrigido na v0.16.2.**
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
 - Só Windows por enquanto.

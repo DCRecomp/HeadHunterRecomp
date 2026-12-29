@@ -1111,8 +1111,9 @@ em `docs/relatorios/HH19-RELATORIO.md`.
 
 ## Versão 0.16.3 (2026-12-29, pedido do DCRecomp)
 
-Prepara a versão com os botões do mapa e o título acima (issue 9) sobre a main `851a4cc`. Só mudam `VERSION`, o README e este texto; o código do jogo é o da
-0.16.2. O pacote é montado com `-Traducoes` e leva `textos-ru` e `textos-pt-br` 0.1.1. A publicação depende do aceite do PR. Continuam pendentes a perda do
+Prepara a versão com os botões do mapa e o título acima (issue 9) sobre a main `712ba08`. Do código do jogo, em relação à 0.16.2, só muda o desenho das
+letras novas: `＋` e `−` maiores e cada letra cortada na sua célula. O pacote é montado com `-Traducoes` e leva `textos-ru` e `textos-pt-br` 0.1.1
+(`textos-ja` e `textos-zh-cn` seguem em 0.1.0). A publicação depende do aceite do PR e de um novo pedido do DCRecomp. Continuam pendentes a perda do
 dispositivo na AMD, a lentidão em 1080p no vídeo integrado, a deriva do som, `feat/mods-launcher` e `feat/hh15-11`.
 
 ## Versão 0.16.2 (2026-12-28, pedido do DCRecomp)
