@@ -1103,7 +1103,10 @@ do jogo, com sinal, escrevia fora da tabela. As chaves agora ficam com os bytes 
 ## Botões do mapa em russo e português (2026-12-29, issue 9)
 
 Os textos dos botões de zoom cobriam o botão A em russo e encostavam nele em português. Viraram `＋` (X, aproxima) e `−` (A, afasta), e "Fortune Hill" ganhou
-tradução em russo. A mudança está nos pacotes de textos 0.1.1, fora do git: chega ao jogador no próximo Builder montado com `-Traducoes`. Provas e limites
+tradução em russo. Esses textos estão nos pacotes 0.1.1, fora do git: chegam ao jogador no próximo Builder montado com `-Traducoes`.
+
+Os sinais das fontes do Windows ficaram pequenos. O jogo agora os desenha como barras grossas, maiores que as maiúsculas. Também foi corrigida a causa do risco
+na tela de carregar, visto com outros sinais: uma letra mais alta que a linha entrava na célula vizinha da folha da fonte. Provas e limites
 em `docs/relatorios/HH19-RELATORIO.md`.
 
 ## Versão 0.16.2 (2026-12-28, pedido do DCRecomp)

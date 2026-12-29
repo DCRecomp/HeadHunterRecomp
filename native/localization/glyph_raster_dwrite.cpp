@@ -72,7 +72,10 @@ public:
             if (!g.face) continue;
             DWRITE_GLYPH_RUN run{};
             run.fontFace = g.face, run.fontEmSize = em, run.glyphCount = 1, run.glyphIndices = &g.index;
+            // sem o corte, um sinal mais alto que a linha entrava na celula da prateleira vizinha
+            rt->PushAxisAlignedClip(D2D1::RectF(c.left / stretch, c.top, c.right / stretch, c.bottom), D2D1_ANTIALIAS_MODE_ALIASED);
             rt->DrawGlyphRun(D2D1::Point2F(c.x / stretch, c.baseline), &run, white.Get(), DWRITE_MEASURING_MODE_NATURAL);
+            rt->PopAxisAlignedClip();
         }
         if (FAILED(rt->EndDraw())) return false;
         std::vector<uint32_t> px(size_t(w) * h);
