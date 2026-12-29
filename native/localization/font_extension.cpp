@@ -41,6 +41,12 @@ Px cell(const FontTable::Uv& u, const render::TextureId& t) {
     const auto r = [](float v, uint32_t n) { return int(std::lround(v * float(n))); };
     return {r(u.x0, t.width), r(u.y0, t.height), r(u.x1 - u.x0, t.width), r(u.y1 - u.y0, t.height)};
 }
+// ＋ e − ocupam o lugar das palavras do zoom do mapa: maiores que as maiusculas, traco grosso e a mesma largura. As fontes
+// do sistema os fazem menores que as minusculas. Passam 3 para cima e 1 para baixo: o botao ao lado fica
+// acima da linha. Com esta medida dao 11 x 11 pixels com traco de 3 no mapa em 480p, sem borda serrilhada.
+bool is_sign(char32_t c) { return c == 0xFF0B || c == 0x2212; }
+int  sign_size(const FontSpec& f) { return f.baseline + 1 - (f.capTop - 3); }
+
 uint32_t lum(uint32_t c) { return ((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 3; }
 
 GlyphStyle system_style(const FontSpec& f, const CodePage& page) {
@@ -116,7 +122,7 @@ std::optional<ExtendedFont> ExtendedFont::make(const FontSpec& spec, const FontT
             }
         }
         Glyph g;
-        g.ch = caps ? to_upper(ch) : ch;
+        g.ch = caps ? to_upper(ch) : ch, g.sign = is_sign(g.ch);
         todo.push_back({g, code}), ask.push_back(g.ch);
     }
     const int capH = spec.baseline - spec.capTop;
@@ -149,11 +155,12 @@ std::optional<ExtendedFont> ExtendedFont::make(const FontSpec& spec, const FontT
             g.w = uint32_t(b.w), g.h = uint32_t(b.h);
         } else {
             g.advance = adv[k++];
-            if (g.advance <= 0) {
+            if (g.advance <= 0 && !g.sign) {
                 ++f.missing_;
                 continue;
             }
             width = wideW ? wideW : std::max(1, int(std::ceil(g.advance * f.em_ * f.stretch_)) + (spec.outline ? 1 : 0));
+            if (g.sign) width = sign_size(spec) + 2;
             width = std::min(width, 127);
             g.w = uint32_t(width) * f.density_, g.h = spec.lineHeight * f.density_;
         }
@@ -214,9 +221,11 @@ render::ReplacementTexture ExtendedFont::atlas(std::span<const uint32_t> argb, I
     std::vector<GlyphCell> cells;
     const int              edge = spec_->outline ? int(density_) : 0;
     for (const Glyph& g : glyphs_) {
+        if (g.sign) continue;
         if (!g.base) {
             const float w = g.advance * em_ * stretch_ * float(density_);
-            cells.push_back({g.ch, float(g.x) + (float(g.w) - w) / 2, float(g.y) + baseline_ * float(density_)});
+            cells.push_back({g.ch, float(g.x) + (float(g.w) - w) / 2, float(g.y) + baseline_ * float(density_),
+                             float(g.x), float(g.y), float(g.x + g.w), float(g.y + g.h)});
             continue;
         }
         const auto put = [&](int x, int y, uint32_t c) {
@@ -234,9 +243,17 @@ render::ReplacementTexture ExtendedFont::atlas(std::span<const uint32_t> argb, I
             for (int x = 0; x < m.w; ++x) put(x + (b.w - m.w) / 2, y + to - from, argb[size_t(m.y + y) * W + size_t(m.x + x)]);
     }
     std::vector<uint8_t> cov;
-    if (cells.empty() || !raster ||
-        !raster->draw(style_, (em_ - (spec_->outline ? 1.f : 0.f)) * float(density_), stretch_, cells, r.width, r.height, cov))
+    if (cells.empty()) cov.assign(r.argb.size(), 0);
+    else if (!raster || !raster->draw(style_, (em_ - (spec_->outline ? 1.f : 0.f)) * float(density_), stretch_, cells, r.width, r.height, cov))
         return r;
+    for (const Glyph& g : glyphs_) {
+        if (!g.sign) continue;
+        const uint32_t size = uint32_t(sign_size(*spec_)) * density_, t = size / 4 + (size / 4 + size) % 2;  // centro exato
+        const uint32_t x0 = g.x + (g.w - size) / 2, y0 = g.y + (spec_->capTop - 3u) * density_, mid = (size - t) / 2;
+        for (uint32_t y = 0; y < size; ++y)
+            for (uint32_t x = 0; x < size; ++x)
+                if ((y >= mid && y < mid + t) || (g.ch == 0xFF0B && x >= mid && x < mid + t)) cov[size_t(y0 + y) * r.width + x0 + x] = 255;
+    }
     for (const Glyph& g : glyphs_) {
         if (g.base) continue;
         const int x0 = int(g.x), y0 = int(g.y), x1 = x0 + int(g.w), y1 = y0 + int(g.h);

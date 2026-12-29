@@ -17,6 +17,7 @@ struct GlyphStyle {
 struct GlyphCell {
     char32_t ch = 0;
     float    x = 0, baseline = 0;  // origem da letra na folha, em pixels
+    float    left = 0, top = 0, right = 0, bottom = 0;  // a celula: nada e desenhado fora dela
 };
 
 class IGlyphRaster {

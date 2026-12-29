@@ -14,7 +14,8 @@ para `<instalação>\mods\<id>`. Só este README está no repositório: **o cont
 Inglês, alemão, francês e espanhol já vêm nos discos do jogador e não precisam de pacote.
 
 **0.1.1 (issue 9), russo e português:** os botões de zoom do mapa mostram `＋` (X, aproxima) e `−` (A, afasta) no lugar das palavras, que não cabiam. Use
-esses sinais, e não o `+` e o `-` da fonte do jogo, que saem com poucos pontos, nem sinais de desenho de caixa, que vazam para outras letras.
+esses sinais, e não o `+` e o `-` da fonte do jogo, que saem com poucos pontos: o jogo desenha `＋` e `−` como barras grossas, maiores que as maiúsculas, em
+qualquer pacote de alfabeto latino ou cirílico, com ou sem a fonte do sistema.
 Em russo, `Fortune Hill` virou `Фортуна Хилл`.
 
 ## Formato

@@ -64,6 +64,7 @@ private:
         char32_t ch = 0;
         uint8_t  base = 0, mark = 0;      // composicao: a letra e a que empresta o acento (0 = fonte do sistema)
         bool     upper = false;
+        bool     sign = false;            // + ou - do zoom do mapa: barras, sem fonte do sistema
         float    advance = 0;             // do sistema, em em
         uint32_t x = 0, y = 0, w = 0, h = 0;  // na textura maior
     };
