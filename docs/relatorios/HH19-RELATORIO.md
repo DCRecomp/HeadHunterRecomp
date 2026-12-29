@@ -104,5 +104,24 @@ escrevia antes da tabela, por cima da lista de memória livre. As chaves agora s
 | Render por software, em russo | nomes legíveis |
 | `idiomas_font_keeps_original_uvs`, `idiomas_csv_key_keeps_the_disc_bytes`, `hh19_folha_de_fonte_mantem_as_uvs_do_jogo` | passam; com as correções desfeitas, falham |
 
-**Limites:** os nomes ficam em inglês, como em alemão e francês no disco; traduzi-los pede trocar os modelos. Em russo, `ВНУТРЬ` e `НАРУЖУ` encostam no botão A
-do mapa (comprimento do texto). Os mapas das outras áreas não foram vistos.
+**Limites:** os nomes ficam em inglês, como em alemão e francês no disco; traduzi-los pede trocar os modelos. Os mapas das
+outras áreas não foram vistos.
+
+### Botões do mapa e título "Fortune Hill" (issue 9, pacotes 0.1.1)
+
+No jogo, X aproxima e A afasta. O espaço ao lado de cada botão comporta duas ou três letras ("IN", "OUT" em inglês).
+
+| Idioma | Antes | Agora |
+|---|---|---|
+| Russo | `ВНУТРЬ` cobria quase todo o botão A e `НАРУЖУ` saía da moldura | `＋` e `−` |
+| Português (Brasil) | `MAIS` encostava no A e `MENOS` tocava a moldura | `＋` e `−` |
+| Japonês e chinês | cabem, sem sobreposição | iguais |
+
+Opções vistas em russo: `+` e `-` da fonte do jogo cabem, mas o `-` é quase um ponto; `ПРИБ.` e `ОТДЛ.` ainda cobrem parte do A. `╋` e `━` enchem a
+célula da fonte e deixaram um risco de 7 pixels sob o título da tela de carregar. `＋` (U+FF0B) vem da Microsoft YaHei ou da Yu Gothic e `−` (U+2212) da
+Segoe UI; todas acompanham o Windows 10 e 11.
+
+"Fortune Hill" não tinha tradução em russo e ficava em inglês. Agora é `Фортуна Хилл`, transliterado como os outros nomes próprios.
+
+**Prova:** 100 quadros por idioma, antes e depois, na rota do L.E.I.L.A. Office. No mapa só muda a área dos dois botões. **Não visto:** o título na própria Fortune
+Hill (o texto foi conferido na mesma caixa, com um pacote de teste) e a outra tela que usa os textos `IN` e `OUT`.
