@@ -117,11 +117,19 @@ No jogo, X aproxima e A afasta. O espaço ao lado de cada botão comporta duas o
 | Português (Brasil) | `MAIS` encostava no A e `MENOS` tocava a moldura | `＋` e `−` |
 | Japonês e chinês | cabem, sem sobreposição | iguais |
 
-Opções vistas em russo: `+` e `-` da fonte do jogo cabem, mas o `-` é quase um ponto; `ПРИБ.` e `ОТДЛ.` ainda cobrem parte do A. `╋` e `━` enchem a
-célula da fonte e deixaram um risco de 7 pixels sob o título da tela de carregar. `＋` (U+FF0B) vem da Microsoft YaHei ou da Yu Gothic e `−` (U+2212) da
-Segoe UI; todas acompanham o Windows 10 e 11.
+Opções vistas em russo: `+` e `-` da fonte do jogo cabem, mas o `-` é quase um ponto; `ПРИБ.` e `ОТДЛ.` ainda cobrem parte do A. `＋` (U+FF0B) e
+`−` (U+2212) das fontes do Windows cabem, mas têm 7 e 6 pixels de largura em 480p: o dono do servidor achou pequenos.
+
+**Sinais maiores:** `font_extension` desenha `＋` e `−` como barras, sem fonte do sistema: 4 pixels da fonte a mais que as maiúsculas, traço de um quarto do
+tamanho e a mesma largura nos dois. No mapa em 480p são 11 x 11 pixels com traço de 3 (as letras de `MAIS` têm 8 de altura). O centro sobe um pixel da fonte
+para chegar perto do centro do botão; fica 2 pixels abaixo dele em 480p, porque a célula da letra não vai mais alto. Os pacotes não mudam.
+
+**Risco na tela de carregar:** `╋` e `━` deixavam um risco de 7 pixels sob o título. Eles são mais altos que a linha, e a folha era desenhada sem cortar cada
+letra na sua célula: a sobra entrava na letra da prateleira vizinha. Agora cada letra é cortada na célula. Com o pacote de `╋` e `━`, os 69 quadros até o VBlank
+3.450 são iguais aos de antes dos sinais; sem o corte, `idiomas_font_glyph_stays_in_its_cell` falha.
 
 "Fortune Hill" não tinha tradução em russo e ficava em inglês. Agora é `Фортуна Хилл`, transliterado como os outros nomes próprios.
 
-**Prova:** 100 quadros por idioma, antes e depois, na rota do L.E.I.L.A. Office. No mapa só muda a área dos dois botões. **Não visto:** o título na própria Fortune
+**Prova:** 100 quadros por idioma, antes e depois, na rota do L.E.I.L.A. Office. Em russo e português só muda a área dos dois botões no mapa; em japonês e chinês
+nada muda. Os sinais foram vistos em 480p e 1080p, apagados e acesos. **Não visto:** o título na própria Fortune
 Hill (o texto foi conferido na mesma caixa, com um pacote de teste) e a outra tela que usa os textos `IN` e `OUT`.

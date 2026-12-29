@@ -9,6 +9,7 @@
 #include "localization/locale.h"
 #include "localization/mod_packages.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -136,6 +137,52 @@ HH_TEST(idiomas_font_keeps_original_uvs) {
     for (uint32_t y = 0; y < f.texture.height; ++y)
         for (uint32_t x = 0; x < f.texture.width; ++x) same &= a.argb[size_t(y) * a.width + x] == px[size_t(y) * f.texture.width + x];
     HH_CHECK(same);
+}
+
+HH_TEST(idiomas_font_zoom_signs) {
+    // ＋ e −: mesma largura, no mesmo centro e maiores que as maiusculas, em todas as fontes e sem fonte do sistema
+    const CodePage page = CodePage::make({U'\uFF0B', U'\u2212'});
+    for (const FontSpec& f : game_fonts()) {
+        FontTable t;
+        t.uv['H'] = {0, 0, 8.f / float(f.texture.width), float(f.lineHeight) / float(f.texture.height)}, t.width['H'] = 8;
+        const auto e = ExtendedFont::make(f, t, page, nullptr);
+        HH_CHECK(e && e->missing() == 0 && e->glyphs() == 2);
+        const auto a = e->atlas(std::vector<uint32_t>(size_t(f.texture.width) * f.texture.height, 0xFFFFFFFFu), nullptr);
+        int        box[2][4];
+        for (int k = 0; k < 2; ++k) {
+            const uint8_t code = page.glyphs().at(k ? U'\u2212' : U'\uFF0B').lead;
+            const auto&   u    = e->table().uv[code];
+            const int     x0 = int(u.x0 * float(f.texture.width) + .5f), y0 = int(u.y0 * float(f.texture.height) + .5f);
+            const int     w = int(u.x1 * float(f.texture.width) + .5f) - x0;
+            int*          b = box[k];
+            b[0] = b[1] = 999, b[2] = b[3] = -1;
+            for (int y = 0; y < f.lineHeight; ++y)
+                for (int x = 0; x < w; ++x)
+                    if ((a.argb[size_t(y0 + y) * a.width + size_t(x0 + x)] & 0xFF000000u) && (a.argb[size_t(y0 + y) * a.width + size_t(x0 + x)] & 0xFFu) > 128)
+                        b[0] = std::min(b[0], x), b[1] = std::min(b[1], y), b[2] = std::max(b[2], x), b[3] = std::max(b[3], y);
+        }
+        HH_CHECK(box[0][0] == box[1][0] && box[0][2] == box[1][2] && box[0][0] > 0);
+        HH_CHECK(box[0][1] + box[0][3] == f.capTop + f.baseline - 3 && box[1][1] + box[1][3] == f.capTop + f.baseline - 3);
+        HH_CHECK(box[0][3] - box[0][1] == box[0][2] - box[0][0] && box[0][3] - box[0][1] + 1 == f.baseline - f.capTop + 4);
+        HH_CHECK(box[1][3] - box[1][1] + 1 >= 3);
+    }
+}
+
+HH_TEST(idiomas_font_glyph_stays_in_its_cell) {
+    // um sinal mais alto que a linha riscava a letra da celula vizinha (a tela de carregar com U+254B no pacote)
+    const auto raster = make_glyph_raster();
+    if (!raster) return;
+    GlyphStyle s;
+    s.families = {"Microsoft YaHei", "Yu Gothic", "Segoe UI", "Arial"};
+    for (const char32_t ch : {U'\u254B', U'H'}) {
+        const GlyphCell      c{ch, 24, 40, 24, 32, 36, 38};
+        std::vector<uint8_t> cov;
+        HH_CHECK(raster->draw(s, 32, 1.25f, std::span(&c, 1), 64, 64, cov) && cov.size() == 64 * 64);
+        int in = 0, out = 0;
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 64; ++x) (x >= 24 && x < 36 && y >= 32 && y < 38 ? in : out) += cov[size_t(y) * 64 + size_t(x)] != 0;
+        HH_CHECK(out == 0 && (in > 0 || raster->advances(s, std::span(&ch, 1))[0] < 0));
+    }
 }
 
 HH_TEST(idiomas_subtitles_never_break_the_game_reader) {
