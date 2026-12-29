@@ -115,12 +115,15 @@ O que mais ajuda agora:
   mais com o OBS ou o RivaTuner abertos; a causa ainda não foi provada. Fechar esses programas pode ajudar.
 - Os nossos testes são feitos numa NVIDIA RTX 5080 e numa Radeon integrada simples. Numa AMD (Ryzen 7 5700G com Radeon Vega 8), um jogador
   confirmou na v0.15.0 a passagem por North District, Dinofuel e Factory Area e o uso de mods nos dois discos, e na v0.16.0 o radar e o
-  som. A v0.16.1 e a v0.16.2 ainda não foram testadas na Vega 8. Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
+  som. Na v0.16.2, confirmou os nomes do mapa. A v0.16.3 ainda não foi testada na Vega 8.
+  Relatos de placas AMD, Intel e NVIDIA mais simples ajudam muito.
 - O menu ainda não tem proporção 16:9 (o jogo é 4:3) nem limite de FPS (o jogo roda sempre a 59,94).
 - **Traduções:** o alemão, o francês e o espanhol do disco têm avisos que passam da borda da tela, como no original. Achou um erro
   numa das traduções por IA? Abra uma issue com uma captura da tela.
 - **Mapa da cidade em português e russo:** na v0.16.0 e na v0.16.1, os nomes dos lugares viravam traços. **Corrigido na v0.16.2.** Os nomes
   aparecem em inglês em todos os idiomas novos, porque fazem parte do desenho do mapa.
+- **Botões de zoom do mapa em português e russo:** até a v0.16.2, os textos encostavam no botão A ou o cobriam. **Corrigido na v0.16.3**, que
+  mostra `＋` e `−`. Em russo, o título "Fortune Hill" também foi traduzido, mas ainda não foi visto na própria Fortune Hill.
 - **Japonês e chinês:** na v0.16.0 e na v0.16.1, o jogo parava ao carregar um save no L.E.I.L.A. Office. **Corrigido na v0.16.2.**
 - A tela de carregamento antes da cena de abertura não aparece (a carga é instantânea).
 - Só Windows por enquanto.

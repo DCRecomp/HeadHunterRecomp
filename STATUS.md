@@ -1106,6 +1106,12 @@ Os textos dos botões de zoom cobriam o botão A em russo e encostavam nele em p
 tradução em russo. A mudança está nos pacotes de textos 0.1.1, fora do git: chega ao jogador no próximo Builder montado com `-Traducoes`. Provas e limites
 em `docs/relatorios/HH19-RELATORIO.md`.
 
+## Versão 0.16.3 (2026-12-29, pedido do DCRecomp)
+
+Prepara a versão com os botões do mapa e o título acima (issue 9) sobre a main `851a4cc`. Só mudam `VERSION`, o README e este texto; o código do jogo é o da
+0.16.2. O pacote é montado com `-Traducoes` e leva `textos-ru` e `textos-pt-br` 0.1.1. A publicação depende do aceite do PR. Continuam pendentes a perda do
+dispositivo na AMD, a lentidão em 1080p no vídeo integrado, a deriva do som, `feat/mods-launcher` e `feat/hh15-11`.
+
 ## Versão 0.16.2 (2026-12-28, pedido do DCRecomp)
 
 Prepara a versão com a correção acima (issue 9) sobre a main `7cebfc4`. Além dela, só mudam `VERSION`, o README e este texto. O pacote é montado com
