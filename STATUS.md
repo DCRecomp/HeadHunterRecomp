@@ -1109,6 +1109,13 @@ Os sinais das fontes do Windows ficaram pequenos. O jogo agora os desenha como b
 na tela de carregar, visto com outros sinais: uma letra mais alta que a linha entrava na célula vizinha da folha da fonte. Provas e limites
 em `docs/relatorios/HH19-RELATORIO.md`.
 
+## Versão 0.16.3 (2026-12-29, pedido do DCRecomp)
+
+Prepara a versão com os botões do mapa e o título acima (issue 9) sobre a main `712ba08`. Do código do jogo, em relação à 0.16.2, só muda o desenho das
+letras novas: `＋` e `−` maiores e cada letra cortada na sua célula. O pacote é montado com `-Traducoes` e leva `textos-ru` e `textos-pt-br` 0.1.1
+(`textos-ja` e `textos-zh-cn` seguem em 0.1.0). A publicação depende do aceite do PR e de um novo pedido do DCRecomp. Continuam pendentes a perda do
+dispositivo na AMD, a lentidão em 1080p no vídeo integrado, a deriva do som, `feat/mods-launcher` e `feat/hh15-11`.
+
 ## Versão 0.16.2 (2026-12-28, pedido do DCRecomp)
 
 Prepara a versão com a correção acima (issue 9) sobre a main `7cebfc4`. Além dela, só mudam `VERSION`, o README e este texto. O pacote é montado com
