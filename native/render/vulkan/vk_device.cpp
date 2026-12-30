@@ -787,11 +787,13 @@ private:
     uint32_t dummyId_ = 0;
 
     bool fragments(uint32_t capacity) {
-        freeBuffer(frags_);
-        frags_ = makeBuffer(VkDeviceSize(capacity) * kFragBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false);
-        if (!frags_.buf) return false;
+        Buffer next = makeBuffer(VkDeviceSize(capacity) * kFragBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false);
+        if (!next.buf) return false;
+        Buffer old = frags_;
+        frags_      = next;
         fragCapacity_ = capacity;
         writeFrameSets();
+        freeBuffer(old);
         return true;
     }
 
@@ -873,6 +875,10 @@ private:
         dep[1].dstStageMask  = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
         dep[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT;
         dep[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT;
+        // As dependencias tambem fazem parte da compatibilidade entre pass_ e passNext_.
+        dep[0].srcStageMask |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
+                               VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dep[0].srcAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
         VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
         rp.attachmentCount = 2, rp.pAttachments = at, rp.subpassCount = 2, rp.pSubpasses = sps;
         rp.dependencyCount = 3, rp.pDependencies = dep;
@@ -882,9 +888,6 @@ private:
         // le o que a anterior deixou em vez de limpar; espera tambem a cor e a profundidade dela
         at[0].loadOp = at[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
         at[0].initialLayout = at[0].finalLayout, at[1].initialLayout = at[1].finalLayout;
-        dep[0].srcStageMask |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
-                               VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-        dep[0].srcAccessMask |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
         if (f_.vkCreateRenderPass(dev_, &rp, nullptr, &passNext_) != VK_SUCCESS) return false;
         ++g_live;
         VkImageView             views[2] = {color_.view, depth_.view};
@@ -1066,9 +1069,17 @@ private:
         if (!prep_.vertices.empty()) std::memcpy(verts_.map, prep_.vertices.data(), prep_.vertices.size() * sizeof(GpuVertex));
         const size_t tbytes = std::max<size_t>(prep_.tri_data.size() * sizeof(uint32_t), 64);
         if (tris_.size < tbytes) {
-            const VkBuffer old = tris_.buf;
-            if (!ensureHost(tris_, tbytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT)) return fail("dados dos triangulos");
-            if (tris_.buf != old) writeFrameSets();
+            // O buffer novo e criado antes de destruir o antigo: assim o driver nao pode reciclar o
+            // mesmo VkBuffer e deixar o descritor (ou o proprio update) com a memoria antiga.
+            Buffer old = tris_;
+            tris_ = makeBuffer(std::max<VkDeviceSize>(tbytes, 64 * 1024) * 3 / 2, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, true);
+            if (!tris_.buf || !tris_.map) {
+                freeBuffer(tris_);
+                tris_ = old;
+                return fail("dados dos triangulos");
+            }
+            writeFrameSets();
+            freeBuffer(old);
         }
         if (!prep_.tri_data.empty()) std::memcpy(tris_.map, prep_.tri_data.data(), prep_.tri_data.size() * sizeof(uint32_t));
         if (!uploadBytes_.empty() && !ensureHost(staging_, uploadBytes_.size(), VK_BUFFER_USAGE_TRANSFER_SRC_BIT))
@@ -1143,7 +1154,9 @@ private:
         sorted = sorted || lists;
         if (pass && begin == next) continue;  // sem desenhos (a primeira sempre limpa o quadro)
         if (pass && sorted && resolvedBefore) {  // listas por pixel vazias de novo (os fragmentos continuam do contador)
-            bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
+            // Mesmo sem um fragmento neste pixel, o preenchimento anterior precisa terminar antes do novo.
+            bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                          VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
                           VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
             f_.vkCmdFillBuffer(cmd_, heads_.buf, kHeader, VkDeviceSize(w_) * h_ * 4, kNone);
             bufferBarrier(heads_.buf, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
