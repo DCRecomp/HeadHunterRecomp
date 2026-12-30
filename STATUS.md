@@ -1113,15 +1113,16 @@ em `docs/relatorios/HH19-RELATORIO.md`.
 
 A perda do dispositivo no desenho 1173/1174 era um descritor antigo do buffer de triângulos: ao crescer o buffer, `ensureHost` destruía o anterior e a AMD
 reaproveitava o mesmo valor de `VkBuffer`; a comparação `tris_.buf != old` dava falso e os conjuntos de descritores continuavam apontando para a memória
-liberada. Agora o buffer novo é criado antes de destruir o antigo, o descritor é atualizado e só então o antigo é liberado; o mesmo vale para o buffer das
-listas por pixel, e o código não depende mais do valor do `VkBuffer`. Também foram corrigidas duas falhas de sincronização acusadas pela validação: a
-barreira do preenchimento das listas entre passadas e a ordem das dependências de `passNext_` na criação.
+liberada. O buffer de triângulos novo é criado antes de liberar o antigo, e os descritores são atualizados antes da liberação. Para as listas por pixel,
+o código libera o buffer antigo antes de alocar o novo, para evitar manter duas alocações simultâneas. Se a alocação tiver sucesso, atualiza os descritores
+mesmo se o driver reutilizar o valor de `VkBuffer`. A correção mantém a barreira do preenchimento das listas entre passadas e as dependências de `passNext_`.
 
-Medido em 1080p na AMD Radeon(TM) Graphics deste PC, com o RivaTuner ativo e a rota que passava pelo render 1174: o código anterior saiu com `0xC0000005`
+Evidência anterior ao ajuste das listas por pixel, obtida com o código de `24c2a36` e registrada em `319a54b`. A rota em 1080p passou pelo render 1174 na AMD Radeon(TM) Graphics deste PC, com o RivaTuner ativo.
+Nesse cenário, o código anterior saiu com `0xC0000005`
 em 71,2 s; o corrigido terminou três vezes os 4.800 VBlanks com 1.861 quadros, 0 falhas, 0 recriações e saída 0 em 90,0 s, 89,6 s e 88,6 s. A recuperação,
 testada à parte com uma perda simulada na apresentação, recriou o dispositivo 1 vez e terminou com saída 0. No teste novo
 `render_vulkan_triangle_buffer_growth`, o código original falhou na décima repetição e o corrigido passou 20 de 20; os quatro testes `render_vulkan_*` e o
-recuo para software após falha injetada passaram na AMD. Não verificados: Vega 8, ROG Ally e as demais GPUs integradas.
+recuo para software após falha injetada passaram na AMD. O ajuste final das listas por pixel ainda aguarda validação. Não verificados: Vega 8, ROG Ally e as demais GPUs integradas.
 
 ## Versão 0.16.3 (2026-12-29, pedido do DCRecomp)
 

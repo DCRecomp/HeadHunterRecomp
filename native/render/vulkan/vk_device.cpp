@@ -787,13 +787,11 @@ private:
     uint32_t dummyId_ = 0;
 
     bool fragments(uint32_t capacity) {
-        Buffer next = makeBuffer(VkDeviceSize(capacity) * kFragBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false);
-        if (!next.buf) return false;
-        Buffer old = frags_;
-        frags_      = next;
+        freeBuffer(frags_);
+        frags_ = makeBuffer(VkDeviceSize(capacity) * kFragBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, false);
+        if (!frags_.buf) return false;
         fragCapacity_ = capacity;
         writeFrameSets();
-        freeBuffer(old);
         return true;
     }
 
