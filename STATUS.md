@@ -1118,7 +1118,7 @@ listas por pixel, e o código não depende mais do valor do `VkBuffer`. Também 
 barreira do preenchimento das listas entre passadas e a ordem das dependências de `passNext_` na criação.
 
 Medido em 1080p na AMD Radeon(TM) Graphics deste PC, com o RivaTuner ativo e a rota que passava pelo render 1174: o código anterior saiu com `0xC0000005`
-em 71,2 s; o corrigido terminou duas vezes os 4.800 VBlanks com 1.861 quadros, 0 falhas, 0 recriações e saída 0 em 88,6 s e 89,6 s. A recuperação,
+em 71,2 s; o corrigido terminou três vezes os 4.800 VBlanks com 1.861 quadros, 0 falhas, 0 recriações e saída 0 em 90,0 s, 89,6 s e 88,6 s. A recuperação,
 testada à parte com uma perda simulada na apresentação, recriou o dispositivo 1 vez e terminou com saída 0. No teste novo
 `render_vulkan_triangle_buffer_growth`, o código original falhou na décima repetição e o corrigido passou 20 de 20; os quatro testes `render_vulkan_*` e o
 recuo para software após falha injetada passaram na AMD. Não verificados: Vega 8, ROG Ally e as demais GPUs integradas.
