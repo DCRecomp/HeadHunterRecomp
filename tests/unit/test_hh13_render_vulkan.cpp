@@ -45,6 +45,39 @@ bool run(nr::VulkanDevice& d, const nr::FidelityScene& s, std::vector<uint32_t>&
 }
 } // namespace
 
+// Troca de cena: o buffer de triangulos cresce varias vezes e o descritor precisa acompanhar,
+// sem o driver reciclar o VkBuffer antigo por baixo do descritor. Os quadrados de 1 pixel de
+// enchimento ficam dentro das listas por pixel para isolar o crescimento do buffer de triangulos.
+HH_TEST(render_vulkan_triangle_buffer_growth) {
+    std::string err;
+    auto d = nr::VulkanDevice::create(&err);
+    if (!d) HH_SKIP("dispositivo Vulkan");
+    nr::CommandList cl;
+    cl.frame.width = cl.frame.height = 128;
+    auto quad = [&](float x, float size, uint32_t color) {
+        nr::Draw dr;
+        dr.state.list = nr::ListType::Opaque;
+        dr.first_vertex = uint32_t(cl.vertices.size()), dr.vertex_count = 4;
+        for (int i = 0; i < 4; ++i) {
+            nr::Vertex v;
+            v.x = x + (i & 1 ? size : 0.f), v.y = i & 2 ? size : 0.f, v.inv_w = 1.f, v.color = color;
+            cl.vertices.push_back(v);
+        }
+        cl.draws.push_back(dr);
+    };
+    std::vector<uint32_t> image;
+    uint32_t w = 0, h = 0;
+    quad(0.f, 8.f, 0xFFFF0000);
+    HH_CHECK(d->submit(cl).ok() && d->read_frame(image, w, h).ok());
+    HH_CHECK(image.size() == 16384 && image[4 * 128 + 4] == 0xFFFF0000);
+    for (int round = 0; round < 16; ++round) {
+        for (int i = 0; i < 400; ++i) quad(0.f, 1.f, 0xFFFF0000);
+        quad(16.f, 8.f, 0xFF00FF00);
+        HH_CHECK(d->submit(cl).ok() && d->read_frame(image, w, h).ok());
+        HH_CHECK(image.size() == 16384 && image[4 * 128 + 20] == 0xFF00FF00);
+    }
+}
+
 HH_TEST(render_vulkan_fidelity_scenes) {
     std::string err;
     {

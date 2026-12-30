@@ -1109,6 +1109,21 @@ Os sinais das fontes do Windows ficaram pequenos. O jogo agora os desenha como b
 na tela de carregar, visto com outros sinais: uma letra mais alta que a linha entrava na célula vizinha da folha da fonte. Provas e limites
 em `docs/relatorios/HH19-RELATORIO.md`.
 
+## Queda na AMD integrada ao trocar de cena (2026-12-30, etapa 2)
+
+A perda do dispositivo no desenho 1173/1174 era um descritor antigo do buffer de triângulos: ao crescer o buffer, `ensureHost` destruía o anterior e a AMD
+reaproveitava o mesmo valor de `VkBuffer`; a comparação `tris_.buf != old` dava falso e os conjuntos de descritores continuavam apontando para a memória
+liberada. O buffer de triângulos novo é criado antes de liberar o antigo, e os descritores são atualizados antes da liberação. Para as listas por pixel,
+o código libera o buffer antigo antes de alocar o novo, para evitar manter duas alocações simultâneas. Se a alocação tiver sucesso, atualiza os descritores
+mesmo se o driver reutilizar o valor de `VkBuffer`. A correção mantém a barreira do preenchimento das listas entre passadas e as dependências de `passNext_`.
+
+Evidência anterior ao ajuste das listas por pixel, obtida com o código de `24c2a36` e registrada em `319a54b`. A rota em 1080p passou pelo render 1174 na AMD Radeon(TM) Graphics deste PC, com o RivaTuner ativo.
+Nesse cenário, o código anterior saiu com `0xC0000005`
+em 71,2 s; o corrigido terminou três vezes os 4.800 VBlanks com 1.861 quadros, 0 falhas, 0 recriações e saída 0 em 90,0 s, 89,6 s e 88,6 s. A recuperação,
+testada à parte com uma perda simulada na apresentação, recriou o dispositivo 1 vez e terminou com saída 0. No teste novo
+`render_vulkan_triangle_buffer_growth`, o código original falhou na décima repetição e o corrigido passou 20 de 20; os quatro testes `render_vulkan_*` e o
+recuo para software após falha injetada passaram na AMD. O ajuste final das listas por pixel ainda aguarda validação. Não verificados: Vega 8, ROG Ally e as demais GPUs integradas.
+
 ## Versão 0.16.3 (2026-12-29, pedido do DCRecomp)
 
 Prepara a versão com os botões do mapa e o título acima (issue 9) sobre a main `712ba08`. Do código do jogo, em relação à 0.16.2, só muda o desenho das
