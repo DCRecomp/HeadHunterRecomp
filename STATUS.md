@@ -1124,6 +1124,14 @@ testada à parte com uma perda simulada na apresentação, recriou o dispositivo
 `render_vulkan_triangle_buffer_growth`, o código original falhou na décima repetição e o corrigido passou 20 de 20; os quatro testes `render_vulkan_*` e o
 recuo para software após falha injetada passaram na AMD. O ajuste final das listas por pixel ainda aguarda validação. Não verificados: Vega 8, ROG Ally e as demais GPUs integradas.
 
+## Versão 0.16.4 (2026-12-31)
+
+Inclui o PR 26, integrado em `8c0b8c8`. Na AMD Radeon integrada deste PC, a revisão final `42161dc` passou nos testes
+`render_capture_vulkan_full_image_matches_software` e `render_vulkan_triangle_buffer_growth` em Vulkan, sem casos pulados.
+A cena `autosort_camadas` confirmou crescimento do buffer e imagem idêntica ao software. As três execuções da rota
+em 1080p foram feitas na revisão anterior, conforme descrito acima. Os engasgos da Vega 8 (issue 25) seguem em aberto.
+ROG Ally não testado.
+
 ## Versão 0.16.3 (2026-12-29, pedido do DCRecomp)
 
 Prepara a versão com os botões do mapa e o título acima (issue 9) sobre a main `712ba08`. Do código do jogo, em relação à 0.16.2, só muda o desenho das
